@@ -3,7 +3,7 @@
   "info": {
     "title": "Judt API",
     "version": "1.0.0",
-    "description": "The Judt API creates and runs Apps. Each App has a sandbox, where you and agents edit and run its source, and a production deployment that serves it.\n\n## Authentication\n\nSend an API token or an OAuth access token in the `Authorization` header.\n\n- **API token:** send it as a bearer token. A token belongs to one organization, and you create and revoke tokens in the dashboard. A token scoped to one App can reach only that App. An organization-wide token can also create a short-lived token for one App with `POST /api/tokens`, to give to an agent or an MCP client.\n- **OAuth access token:** an agent gets one when a person approves its access to one organization, so the person never handles a token. Reads need the `apps:read` scope, and changes need `apps:write`. To register and sign in, follow https://judt.ai/auth.md. Send the token as a bearer token, or with a DPoP proof if it's bound to a DPoP key. One access token can work on both this API and the MCP server at https://api.judt.ai/mcp.\n\n## Sandboxes\n\nCreating an App reserves its address, but it doesn't start a sandbox or publish anything. There's no endpoint to start a sandbox. A request that needs the sandbox starts it first, so the first request after the sandbox goes idle takes longer. Files, Git, commands, commits, restores, previews, and deployments all need the sandbox.\n\nThe sandbox stops on its own when it's idle. If `sandbox_status` is `failed`, the most recent start failed, and the API retries it while the sandbox is needed.\n\n## Pagination\n\nA list returns one page at a time, in the form `{\"results\": [...], \"has_more\": true, \"next_cursor\": \"CURSOR\"}`. To get the next page, list again with `cursor` set to `next_cursor`, and the same `sort` and filters. Results that arrive while you page don't shift your pages. On the last page, `has_more` is `false`, and `next_cursor` still finds results added later.\n\n## Retries\n\nA request that creates, changes, or deletes something returns `200` after the work is done, with the resource as it is afterward. To retry a request safely, send an `Idempotency-Key` header. For 30 days, a retry with the same key and input returns the first request's result instead of repeating the work. If you don't send a key, the API generates one and returns it in the `Idempotency-Key` response header. Setting and deleting a Secret take no key, because repeating them changes nothing. A visitor token or a preview link is created fresh each time, because nothing is stored to repeat.\n\nThe API records file writes and deletes, commands, commits, and restores before it runs them. The response status tells you what to do next:\n\n- `503` or `504`: the action is recorded but not finished. To get its result, retry with the same key. A new key would run the action again.\n- `4xx` or `502`: the result is final. A retry with the same key returns the same response.\n\nA `504 request_timeout` response says how far the work got and which event to check. The work continues, and a retry with the same key picks it up.\n\n## Troubleshooting\n\nTo see what happened to an App's sandbox, deployments, and deletion, list its events with `GET /api/apps/{id}/events`. To see what the App's code did, including requests, output, exceptions, and failed builds, list its logs with `GET /api/apps/{id}/logs`.\n\n## Time limits\n\nRequests have the following time limits:\n\n- Stopping the sandbox: 120 seconds.\n- File writes, commits, and restores: 120 seconds.\n- Commands: the command's `timeout_seconds`, up to 120 seconds, plus 60 seconds to stop it and save its result.\n- Publishing, unpublishing, deleting an App, and changing production settings: 540 seconds, including any sandbox start.\n\nIf a file write, commit, restore, or command has to start the sandbox, it gets up to 120 more seconds.\n\n## Errors\n\nAn error returns a JSON body in the form `{\"error\": {\"code\": \"CODE\", \"message\": \"MESSAGE\", \"detail\": \"DETAIL\", \"request_id\": \"REQUEST_ID\"}}`. The `code` value is stable, so check it rather than `message`. The `detail` value is optional. When a parameter or a body field isn't valid, the request returns `400 invalid_request`, `message` names the field, and `detail` lists every problem if there's more than one.\n\nWhen the server rejects a credential, it returns a JSON error body and sets the `WWW-Authenticate` header. A `401` response includes the `resource_metadata` URL in `WWW-Authenticate` (RFC 9728):\n\n| Status | Error code / header | Cause | Action |\n|---|---|---|---|\n| `401` | `unauthenticated` | The request has no credential, or the API token or OAuth access token is invalid, expired, or revoked. | Send a valid API token or OAuth access token. |\n| `401` | `invalid_token` | `WWW-Authenticate` error when an API token or OAuth access token is expired, revoked, or issued for a different `resource` audience. | Refresh the access token, or request a token for the target server. |\n| `401` | `invalid_dpop_proof` | The `DPoP` proof header is missing, expired, replayed, or signed for a different HTTP method or URL. | Create a new DPoP proof for the request method and URL. |\n| `403` | `insufficient_scope` | The OAuth token does not have the required scope (`apps:read` or `apps:write`). | Request authorization with the scope named in `WWW-Authenticate`. |\n| `403` | `app_scoped_token` | An App-scoped API token called `POST /api/apps` or `POST /api/tokens`. | Use an organization-wide API token. |\n| `403` | `api_token_required` | An OAuth access token called `POST /api/tokens`. | Use an organization-wide API token. |\n| `403` | `sign_in_required` | A Personal Agent Session Token was used before the user signed in or after the user signed out. | Tell the user to sign in to the Session. |\n| `403` | `forbidden` | Your organization role (`member`) does not allow this action. | Ask an organization `owner` or `admin` to do the action. |"
+    "description": "The Judt API creates and runs Apps. Each App has a sandbox, where you and agents edit and run its source, and a production deployment that serves it.\n\n## Authentication\n\nSend an API token or an OAuth access token in the `Authorization` header.\n\n- **API token:** send it as a bearer token. A token belongs to one organization, and you create and revoke tokens in the dashboard. A token scoped to one App can reach only that App. An organization-wide token can also create a short-lived token for one App with `POST /api/tokens`, to give to an agent or an MCP client.\n- **OAuth access token:** an agent gets one when a person approves its access to one organization, so the person never handles a token. Reads need the `apps:read` scope, and changes need `apps:write`. To register and sign in, follow https://judt.ai/auth.md. Send the token as a bearer token, or with a DPoP proof if it's bound to a DPoP key. One access token can work on both this API and the MCP server at https://api.judt.ai/mcp.\n\n## Sandboxes\n\nCreating an App reserves its address, but it doesn't start a sandbox or publish anything. There's no endpoint to start a sandbox. A request that needs the sandbox starts it first, so the first request after the sandbox goes idle takes longer. Files, Git, commands, commits, restores, previews, and deployments all need the sandbox.\n\nThe sandbox stops on its own when it's idle. If `sandbox_status` is `failed`, the most recent start failed, and the API retries it while the sandbox is needed.\n\n## Pagination\n\nA list returns one page at a time, in the form `{\"results\": [...], \"has_more\": true, \"next_cursor\": \"CURSOR\"}`. To get the next page, list again with `cursor` set to `next_cursor`, and the same `sort` and filters. Results that arrive while you page don't shift your pages. On the last page, `has_more` is `false`, and `next_cursor` still finds results added later.\n\n## Retries\n\nA request that creates, changes, or deletes something returns `200` after the work is done, with the resource as it is afterward. To retry a request safely, send an `Idempotency-Key` header. For 30 days, a retry with the same key and input returns the first request's result instead of repeating the work. If you don't send a key, the API generates one and returns it in the `Idempotency-Key` response header. Setting and deleting a Secret take no key, because repeating them changes nothing. A visitor token or a preview link is created fresh each time, because nothing is stored to repeat.\n\nThe API records file writes and deletes, commands, commits, and restores before it runs them. The response status tells you what to do next:\n\n- `503` or `504`: the action is recorded but not finished. To get its result, retry with the same key. A new key would run the action again.\n- `4xx` or `502`: the result is final. A retry with the same key returns the same response.\n\nA `504 request_timeout` response says how far the work got and which event to check. The work continues, and a retry with the same key picks it up.\n\n## Troubleshooting\n\nTo see what happened to an App's sandbox, deployments, and deletion, list its events with `GET /api/apps/{id}/events`. To see what the App's code did, including requests, output, exceptions, and failed builds, list its logs with `GET /api/apps/{id}/logs`.\n\n## Time limits\n\nRequests have the following time limits:\n\n- Stopping the sandbox: 120 seconds.\n- File writes, commits, and restores: 120 seconds.\n- Commands: the command's `timeout_seconds`, up to 120 seconds, plus 60 seconds to stop it and save its result.\n- Publishing, unpublishing, deleting an App, and changing production settings: 540 seconds, including any sandbox start.\n\nIf a file write, commit, restore, or command has to start the sandbox, it gets up to 120 more seconds.\n\n## Errors\n\nAn error returns a JSON body in the form `{\"error\": {\"code\": \"CODE\", \"message\": \"MESSAGE\", \"detail\": \"DETAIL\", \"request_id\": \"REQUEST_ID\"}}`. The `code` value is stable, so check it rather than `message`. The `detail` value is optional. When a parameter or a body field isn't valid, the request returns `400 invalid_request`, `message` names the field, and `detail` lists every problem if there's more than one.\n\nWhen the server rejects a credential, it returns a JSON error body and sets the `WWW-Authenticate` header. A `401` response includes the `resource_metadata` URL in `WWW-Authenticate` (RFC 9728):\n\n| Status | Error code / header | Cause | Action |\n|---|---|---|---|\n| `401` | `unauthenticated` | The request has no credential, or the API token or OAuth access token is invalid, expired, or revoked. | Send a valid API token or OAuth access token. |\n| `401` | `invalid_token` | `WWW-Authenticate` error when an API token or OAuth access token is expired, revoked, or issued for a different `resource` audience. | Refresh the access token, or request a token for the target server. |\n| `401` | `invalid_dpop_proof` | The `DPoP` proof header is missing, expired, replayed, or signed for a different HTTP method or URL. | Create a new DPoP proof for the request method and URL. |\n| `403` | `insufficient_scope` | The OAuth token does not have the required scope (`apps:read` or `apps:write`). | Request authorization with the scope named in `WWW-Authenticate`. |\n| `403` | `app_scoped_token` | An App-scoped API token called `POST /api/apps` or `POST /api/tokens`. | Use an organization-wide API token. |\n| `403` | `api_token_required` | An OAuth access token called `POST /api/tokens`. | Use an organization-wide API token. |\n| `403` | `forbidden` | Your organization role (`member`) does not allow this action. | Ask an organization `owner` or `admin` to do the action. |\n\nA Personal Agent that sends a Personal Agent Protocol `Poppy-Session` header gets the protocol's errors as `400` responses whose body also carries the code as a string in `error`: `{\"error\": \"invalid_session\", \"code\": \"invalid_session\", \"message\": \"MESSAGE\", \"request_id\": \"REQUEST_ID\"}`.\n\n| Status | Error code | Cause | Action |\n|---|---|---|---|\n| `400` | `version_unsupported` | The request has a `Poppy-Session` header, and its `Poppy-Version` header is missing or names a version Judt doesn't serve. | Fetch https://judt.ai/.well-known/poppy.json again, choose a version it lists, and start a new Session. |\n| `400` | `invalid_session` | The `Poppy-Session` header failed verification, or the access token wasn't issued to its `client_id`. | Fix the Session JWT or its delegation before you retry. |"
   },
   "servers": [
     {
@@ -13,7 +13,7 @@
   "tags": [
     {
       "name": "Account",
-      "description": "See who a credential acts for: the person, the organization, and what the credential can reach."
+      "description": "See who a credential acts for: the person, the organization, what the credential can reach, and the organization's plan and usage."
     },
     {
       "name": "Apps",
@@ -60,7 +60,7 @@
     "/api/me": {
       "get": {
         "summary": "Get the caller",
-        "description": "Returns who the request acts as: the person, the organization that the credential reaches, the person's role in it, and the credential itself. Use it to check a credential, or to find out whether it reaches one App or all of them.",
+        "description": "whoami. Returns who the request acts as: the person, the organization that the credential reaches, the person's role in it, and the credential itself. Use it to check a credential, or to find out whether it reaches one App or all of them.",
         "tags": [
           "Account"
         ],
@@ -102,10 +102,55 @@
         }
       }
     },
+    "/api/usage": {
+      "get": {
+        "summary": "Get plan and usage",
+        "description": "Returns the organization's plan and how much of each limit it has used: Apps, and the hours its sandboxes have run in the current period. An agent that registered without a person is on the `anonymous` plan until a person claims its App.",
+        "tags": [
+          "Account"
+        ],
+        "operationId": "get_usage",
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "OAuth": [
+              "apps:read"
+            ]
+          },
+          {
+            "DPoP": [
+              "apps:read"
+            ]
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "The plan, and usage against each of its limits.",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Usage"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/apps": {
       "post": {
         "summary": "Create an App",
-        "description": "Creates an App and reserves its address. The App's sandbox doesn't start, and nothing is published, until you use them. During the beta an organization can have 10 Apps.",
+        "description": "Creates an App and reserves its address. The App's dev sandbox doesn't start, and nothing is published, until you use them.",
         "tags": [
           "Apps"
         ],
@@ -153,7 +198,7 @@
                     "description": "The App's display name, up to 100 characters."
                   },
                   "slug": {
-                    "description": "The App's label under the App base domain. If another App has the slug, including a deleted App, or the slug is reserved, the request returns `409 slug_unavailable`. Reserved slugs: `staging`, `preview`, `api`, `www`, `local`. If you omit it, the API generates one, such as `plucky-teal-tatooine`.",
+                    "description": "The App's label under the App base domain. If another App has the slug, including a deleted App, or the slug is reserved, the request returns `409 slug_unavailable`. Reserved slugs: `staging`, `preview`, `api`, `www`, `local`, `cname`. If you omit it, the API generates one, such as `plucky-teal-tatooine`.",
                     "type": "string",
                     "pattern": "^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$"
                   },
@@ -230,7 +275,7 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "description": "- `app_scoped_token`: the request used an App-scoped token, which can't create Apps.\n- `app_limit_reached`: the organization has 10 Apps, the beta limit. Delete one, or send feedback to ask for more.",
+            "description": "- `app_scoped_token`: the request used an App-scoped token, which can't create Apps.\n- `app_limit_reached`: the organization has as many Apps as its plan allows. Delete one, or move to a larger plan. `GET /api/usage` returns the limit.",
             "content": {
               "application/json": {
                 "schema": {
@@ -262,7 +307,7 @@
       },
       "get": {
         "summary": "List Apps",
-        "description": "Lists the organization's Apps, oldest first. To include deleted Apps, set `include_deleted` to `true`.",
+        "description": "Lists existing Apps, oldest first. To include deleted Apps, set `include_deleted` to `true`.",
         "tags": [
           "Apps"
         ],
@@ -418,7 +463,7 @@
       },
       "patch": {
         "summary": "Update an App",
-        "description": "Changes the App's name, slug, or production access. If a deployment is in progress, a change to the slug or to production access returns `409 deployment_unsettled`. Try again after the deployment finishes. A new name applies at once.",
+        "description": "Changes the App's name, slug, custom domain, or production access. If a deployment is in progress, a change to the slug or to production access, or removing a custom domain that's serving, returns `409 deployment_unsettled`. Try again after the deployment finishes. A new name applies at once.\n\nSetting a custom domain returns at once, before the domain serves. Add the DNS records in the App's `domain_records`, then get the App until `domain_status` is `active`.",
         "tags": [
           "Apps"
         ],
@@ -479,7 +524,20 @@
                   "slug": {
                     "type": "string",
                     "pattern": "^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$",
-                    "description": "The App's label under the App base domain. If another App has the slug, including a deleted App, or the slug is reserved, the request returns `409 slug_unavailable`. Reserved slugs: `staging`, `preview`, `api`, `www`, `local`."
+                    "description": "The App's label under the App base domain. If another App has the slug, including a deleted App, or the slug is reserved, the request returns `409 slug_unavailable`. Reserved slugs: `staging`, `preview`, `api`, `www`, `local`, `cname`."
+                  },
+                  "domain": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 253
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "A hostname you own to serve the App at, such as `jobs.acme.com`, or `null` to remove the custom domain. An App has one custom domain, and it keeps serving at its slug address too.\n\nSetting a domain returns at once with `domain_status` set to `pending`. Add the DNS records in `domain_records`, then get the App until `domain_status` is `active`. Setting a second domain keeps the first one serving until the second is active. Setting the same domain again checks its DNS again right away.\n\nAfter you remove a domain, remove its DNS records too. While they point at Judt, another Judt customer can add the domain to an App of theirs."
                   },
                   "production": {
                     "description": "Who can reach the published App.",
@@ -536,7 +594,14 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `invalid_request`: a field is malformed.\n- `invalid_hostname`: `domain` isn't a hostname that you can own. An IP address, a single label, a public suffix such as `co.uk`, and a hostname on one of Judt's own domains are all refused.\n- `password_required`, `password_not_applicable`: `production.password` is missing for `password` visibility, or set for another.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "401": {
             "$ref": "#/components/responses/Error"
@@ -548,7 +613,7 @@
             "$ref": "#/components/responses/Error"
           },
           "409": {
-            "description": "- `deployment_unsettled`: another deployment of the App is still in progress, and `detail` names it. Change production settings after it finishes.\n- `slug_unavailable`: another App has the slug, or the slug is reserved.\n- `idempotency_conflict`: the key was used with a different request.\n- `idempotency_expired`: the key is too old to reuse.",
+            "description": "- `deployment_unsettled`: another deployment of the App is still in progress, and `detail` names it. Change production settings after it finishes.\n- `slug_unavailable`: another App has the slug, or the slug is reserved.\n- `domain_unavailable`: another App has the custom domain.\n- `idempotency_conflict`: the key was used with a different request.\n- `idempotency_expired`: the key is too old to reuse.",
             "content": {
               "application/json": {
                 "schema": {
@@ -562,6 +627,16 @@
           },
           "413": {
             "$ref": "#/components/responses/Error"
+          },
+          "501": {
+            "description": "- `custom_domains_disabled`: this server isn't set up for custom domains.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "504": {
             "$ref": "#/components/responses/Error"
@@ -671,7 +746,7 @@
     "/api/apps/{id}/visitor-tokens": {
       "post": {
         "summary": "Create a visitor token",
-        "description": "Creates a visitor token, which opens the published App for five minutes without its password or sign-in. To use it, send it in the `X-Judt-Access-Token` header, or add it to a link as the `access_token` URL parameter. A public App ignores the token.\n\nIf the App isn't published, the request returns `409 app_unpublished`.",
+        "description": "Creates a visitor token, which opens the published App for five minutes without its password or sign-in. To use it, send it in the `X-Judt-Access-Token` header, or add it to a link as the `access_token` URL parameter. Only applies if App is visibiltiy password or private. A public App ignores the token.",
         "tags": [
           "Apps"
         ],
@@ -1198,7 +1273,7 @@
       },
       "put": {
         "summary": "Set a Secret",
-        "description": "Creates the Secret with this name, or replaces its value. A running sandbox's dev server gets the new value at once, and production gets it at the next deploy.\n\nIf a waiting agent turn requested this Secret, and it's the last one that the turn needs, the turn resumes.",
+        "description": "Creates the Secret with this name, or replaces its value. A running sandbox's dev server gets the new value at once, and production gets it at the next deploy.",
         "tags": [
           "Secrets"
         ],
@@ -1502,7 +1577,14 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `sandbox_limit_reached`: the organization's sandboxes have run for as many hours as its plan allows in this period. `GET /api/usage` returns the limit and when the period ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/Error"
@@ -1636,7 +1718,14 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `sandbox_limit_reached`: the organization's sandboxes have run for as many hours as its plan allows in this period. `GET /api/usage` returns the limit and when the period ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/Error"
@@ -1667,7 +1756,7 @@
       },
       "put": {
         "summary": "Write a file",
-        "description": "Creates or replaces a file, up to 1 MiB, and creates any missing folders. Send text as JSON, in the form `{\"content\": \"TEXT\"}`, or send raw bytes with any other `Content-Type`.\n\nTo replace only a specific version, send its ETag in `If-Match`. To create the file only if it doesn't exist, send `If-None-Match: *`.",
+        "description": "Creates or replaces a file, up to 4 MiB, and creates any missing folders. Send text as JSON, in the form `{\"content\": \"TEXT\"}`, or send raw bytes with any other `Content-Type`.\n\nTo replace only a specific version, send its ETag in `If-Match`. To create the file only if it doesn't exist, send `If-None-Match: *`.",
         "tags": [
           "Files"
         ],
@@ -1746,8 +1835,8 @@
                 "properties": {
                   "content": {
                     "type": "string",
-                    "maxLength": 1048576,
-                    "description": "The file's UTF-8 text, up to 1 MiB."
+                    "maxLength": 4194304,
+                    "description": "The file's UTF-8 text, up to 4 MiB."
                   }
                 },
                 "required": [
@@ -1803,7 +1892,14 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `sandbox_limit_reached`: the organization's sandboxes have run for as many hours as its plan allows in this period. `GET /api/usage` returns the limit and when the period ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/Error"
@@ -1951,7 +2047,14 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `sandbox_limit_reached`: the organization's sandboxes have run for as many hours as its plan allows in this period. `GET /api/usage` returns the limit and when the period ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/Error"
@@ -2111,7 +2214,14 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `sandbox_limit_reached`: the organization's sandboxes have run for as many hours as its plan allows in this period. `GET /api/usage` returns the limit and when the period ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/Error"
@@ -2231,7 +2341,14 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `sandbox_limit_reached`: the organization's sandboxes have run for as many hours as its plan allows in this period. `GET /api/usage` returns the limit and when the period ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/Error"
@@ -2365,7 +2482,14 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `sandbox_limit_reached`: the organization's sandboxes have run for as many hours as its plan allows in this period. `GET /api/usage` returns the limit and when the period ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/Error"
@@ -2628,7 +2752,14 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `sandbox_limit_reached`: the organization's sandboxes have run for as many hours as its plan allows in this period. `GET /api/usage` returns the limit and when the period ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/Error"
@@ -2761,7 +2892,14 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `sandbox_limit_reached`: the organization's sandboxes have run for as many hours as its plan allows in this period. `GET /api/usage` returns the limit and when the period ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/Error"
@@ -2881,7 +3019,14 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `sandbox_limit_reached`: the organization's sandboxes have run for as many hours as its plan allows in this period. `GET /api/usage` returns the limit and when the period ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/Error"
@@ -3010,7 +3155,14 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `sandbox_limit_reached`: the organization's sandboxes have run for as many hours as its plan allows in this period. `GET /api/usage` returns the limit and when the period ends.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "description": "- `not_found`: the App, or the commit that `commit_id` names, doesn't exist.",
@@ -3431,7 +3583,7 @@
           {
             "name": "category",
             "in": "query",
-            "description": "Returns only events in these categories. Separate values with commas. Values: `sandbox`, `deployment`, `deletion`.",
+            "description": "Returns only events in these categories. Separate values with commas. Values: `sandbox`, `deployment`, `deletion`, `domain`.",
             "schema": {
               "type": "string"
             }
@@ -4000,7 +4152,14 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `agent_unavailable`: the organization's plan doesn't include the Judt agent. An agent that registered without a person is on the `anonymous` plan, which doesn't, until a person claims its App.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/Error"
@@ -4448,7 +4607,7 @@
     "/api/apps/{id}/sessions/{session_id}/turns": {
       "post": {
         "summary": "Send a message",
-        "description": "Starts a turn with your message. If the session already has an active turn, the new turn waits in a queue behind it. The queue holds up to five turns, and they run in the order that you sent them.\n\nThe response returns when the turn starts or joins the queue, not when it finishes. To follow the turn, stream the session's events or get the turn.",
+        "description": "Starts a turn with your message. If the session already has an active turn, the new turn waits in a queue behind it. The queue holds up to five turns, and they run in the order that you sent them. To tell a running turn something now instead, use `POST /api/apps/{id}/sessions/{session_id}/turns/{turn_id}/messages`.\n\nThe response returns when the turn starts or joins the queue, not when it finishes. To follow the turn, stream the session's events or get the turn.",
         "tags": [
           "Agents"
         ],
@@ -4565,7 +4724,14 @@
             "$ref": "#/components/responses/Error"
           },
           "403": {
-            "$ref": "#/components/responses/Error"
+            "description": "- `agent_unavailable`: the organization's plan doesn't include the Judt agent. An agent that registered without a person is on the `anonymous` plan, which doesn't, until a person claims its App.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
           },
           "404": {
             "$ref": "#/components/responses/Error"
@@ -4903,6 +5069,142 @@
         }
       }
     },
+    "/api/apps/{id}/sessions/{session_id}/turns/{turn_id}/messages": {
+      "post": {
+        "summary": "Message a running turn",
+        "description": "Sends a message to a running turn, without waiting for the turn to finish. The agent reads it at its next step, after the model call or tool calls in progress, and adjusts its work. To have the message wait for the turn to finish instead, send it with `POST /api/apps/{id}/sessions/{session_id}/turns`.\n\nIf the agent finishes its work before it reads the message, the turn keeps running and the agent replies to the message. The message is in the session's events right away, as a `message` event with `role` set to `user`.\n\nOnly the user that the turn acts for can message it.",
+        "tags": [
+          "Agents"
+        ],
+        "operationId": "send_turn_message",
+        "security": [
+          {
+            "ApiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "A unique ID that starts with `app_`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^app_[0-9A-Za-z]{24}$",
+              "example": "app_Zj7XhMgplmTJcp5Dk4vcYuk0"
+            }
+          },
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "description": "A unique ID that starts with `ses_`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^ses_[0-9A-Za-z]{24}$",
+              "example": "ses_Zj7XhMgplmTJcp5Dk4vcYuk0"
+            }
+          },
+          {
+            "name": "turn_id",
+            "in": "path",
+            "required": true,
+            "description": "A unique ID that starts with `trn_`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^trn_[0-9A-Za-z]{24}$",
+              "example": "trn_Zj7XhMgplmTJcp5Dk4vcYuk0"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "A key that identifies this request for retries, up to 200 printable characters. A retry with the same key and input returns the first request's result instead of repeating the work. If you omit the key, the API generates one and returns it in the `Idempotency-Key` response header.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "message": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 32768,
+                    "description": "What to tell the agent while it works, up to 32 KiB."
+                  }
+                },
+                "required": [
+                  "message"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The `message` event that records your message.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgentEvent"
+                }
+              }
+            },
+            "headers": {
+              "Idempotency-Key": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "The key this request ran under: the one you sent, or one the API generated. To pick up the work after a timeout, retry with this key."
+              },
+              "Idempotency-Retry-Window": {
+                "schema": {
+                  "type": "string",
+                  "example": "2592000"
+                },
+                "description": "How long you can retry with the same key, in seconds: 2592000 (30 days)."
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "description": "- `turn_not_running`: the turn is queued, waiting for input, or finished.\n- `idempotency_conflict`: the key was used with a different request.\n- `idempotency_expired`: the key is too old to reuse.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          }
+        }
+      }
+    },
     "/api/apps/{id}/sessions/{session_id}/turns/{turn_id}/decline": {
       "post": {
         "summary": "Decline an input request",
@@ -5164,7 +5466,7 @@
       "DPoP": {
         "type": "http",
         "scheme": "DPoP",
-        "description": "An OAuth access token bound to a DPoP key (RFC 9449), sent with a DPoP proof. A token request with a DPoP proof gets one, and a Personal Agent Protocol Session Token is one: a Personal Agent starts at https://judt.ai/.well-known/poppy.json. Scopes are the same as for OAuth."
+        "description": "An OAuth access token bound to a DPoP key (RFC 9449), sent with a DPoP proof. A token request with a DPoP proof gets one. Personal Agents start at https://judt.ai/.well-known/poppy.json. Scopes are the same as for OAuth."
       }
     },
     "schemas": {
@@ -5185,16 +5487,112 @@
             "description": "The App's label under the App base domain. The App keeps serving at this address after you add a custom domain."
           },
           "domain": {
-            "description": "The App's custom domain, or null if it doesn't have one.",
+            "description": "The custom domain that you set for the App, whether or not it's serving yet, or null if there isn't one. To set or remove it, update the App.",
             "type": [
               "string",
               "null"
             ]
           },
+          "domain_status": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "provisioning",
+                  "active",
+                  "failed"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where the custom domain is, or null if the App has none:\n- `pending`: waiting for the domain's DNS to point at Judt. Add the records in `domain_records`.\n- `provisioning`: the DNS is right, and the domain's certificate is being issued. This can take up to an hour.\n- `active`: the App serves at the domain.\n- `failed`: the certificate couldn't be issued. `domain_error` says why, and the API tries again at its `retry_at`."
+          },
+          "domain_records": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "A",
+                    "AAAA",
+                    "CNAME"
+                  ],
+                  "description": "The record's type."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The record's name: the custom domain."
+                },
+                "value": {
+                  "type": "string",
+                  "description": "The record's value: a hostname for a `CNAME` record, or an IP address for an `A` or `AAAA` record."
+                }
+              },
+              "required": [
+                "type",
+                "name",
+                "value"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The DNS records to add at the domain's DNS provider: one `CNAME` record for a subdomain, or `A` and `AAAA` records for a root domain such as `acme.com`. The domain can't have any other `A`, `AAAA`, or `CNAME` record, or a proxy in front of it. Empty if the App has no custom domain."
+          },
+          "domain_error": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "code": {
+                    "type": "string",
+                    "description": "A stable code for the error."
+                  },
+                  "message": {
+                    "type": "string",
+                    "description": "A readable explanation of the error."
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the check or the certificate failed.",
+                    "example": "2026-10-03T14:01:30.000Z"
+                  },
+                  "retry_at": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "format": "date-time",
+                        "example": "2026-10-03T14:01:30.000Z"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "When the API checks again on its own, or null. To check again right away, set the same `domain` again."
+                  }
+                },
+                "required": [
+                  "code",
+                  "message",
+                  "at",
+                  "retry_at"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the custom domain isn't serving yet, or null. `code` is one of the following:\n- `dns_not_found`: the domain has no `A` or `AAAA` record.\n- `dns_mismatch`: the domain resolves to an address that isn't Judt's, such as a proxy in front of it or a leftover `AAAA` record.\n- `certificate_failed`: the certificate couldn't be issued, and `message` has the reason."
+          },
           "url": {
             "type": "string",
             "format": "uri",
-            "description": "The App's public URL: its custom domain if it has one, or else its slug address."
+            "description": "The App's public URL: its custom domain once `domain_status` is `active`, or else its slug address."
           },
           "template": {
             "type": "object",
@@ -5403,6 +5801,9 @@
           "name",
           "slug",
           "domain",
+          "domain_status",
+          "domain_records",
+          "domain_error",
           "url",
           "template",
           "sandbox_status",
@@ -5436,16 +5837,112 @@
                   "description": "The App's label under the App base domain. The App keeps serving at this address after you add a custom domain."
                 },
                 "domain": {
-                  "description": "The App's custom domain, or null if it doesn't have one.",
+                  "description": "The custom domain that you set for the App, whether or not it's serving yet, or null if there isn't one. To set or remove it, update the App.",
                   "type": [
                     "string",
                     "null"
                   ]
                 },
+                "domain_status": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "enum": [
+                        "pending",
+                        "provisioning",
+                        "active",
+                        "failed"
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Where the custom domain is, or null if the App has none:\n- `pending`: waiting for the domain's DNS to point at Judt. Add the records in `domain_records`.\n- `provisioning`: the DNS is right, and the domain's certificate is being issued. This can take up to an hour.\n- `active`: the App serves at the domain.\n- `failed`: the certificate couldn't be issued. `domain_error` says why, and the API tries again at its `retry_at`."
+                },
+                "domain_records": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "A",
+                          "AAAA",
+                          "CNAME"
+                        ],
+                        "description": "The record's type."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The record's name: the custom domain."
+                      },
+                      "value": {
+                        "type": "string",
+                        "description": "The record's value: a hostname for a `CNAME` record, or an IP address for an `A` or `AAAA` record."
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "name",
+                      "value"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The DNS records to add at the domain's DNS provider: one `CNAME` record for a subdomain, or `A` and `AAAA` records for a root domain such as `acme.com`. The domain can't have any other `A`, `AAAA`, or `CNAME` record, or a proxy in front of it. Empty if the App has no custom domain."
+                },
+                "domain_error": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "code": {
+                          "type": "string",
+                          "description": "A stable code for the error."
+                        },
+                        "message": {
+                          "type": "string",
+                          "description": "A readable explanation of the error."
+                        },
+                        "at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "When the check or the certificate failed.",
+                          "example": "2026-10-03T14:01:30.000Z"
+                        },
+                        "retry_at": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "date-time",
+                              "example": "2026-10-03T14:01:30.000Z"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "When the API checks again on its own, or null. To check again right away, set the same `domain` again."
+                        }
+                      },
+                      "required": [
+                        "code",
+                        "message",
+                        "at",
+                        "retry_at"
+                      ],
+                      "additionalProperties": false
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "description": "Why the custom domain isn't serving yet, or null. `code` is one of the following:\n- `dns_not_found`: the domain has no `A` or `AAAA` record.\n- `dns_mismatch`: the domain resolves to an address that isn't Judt's, such as a proxy in front of it or a leftover `AAAA` record.\n- `certificate_failed`: the certificate couldn't be issued, and `message` has the reason."
+                },
                 "url": {
                   "type": "string",
                   "format": "uri",
-                  "description": "The App's public URL: its custom domain if it has one, or else its slug address."
+                  "description": "The App's public URL: its custom domain once `domain_status` is `active`, or else its slug address."
                 },
                 "template": {
                   "type": "object",
@@ -5654,6 +6151,9 @@
                 "name",
                 "slug",
                 "domain",
+                "domain_status",
+                "domain_records",
+                "domain_error",
                 "url",
                 "template",
                 "sandbox_status",
@@ -6258,16 +6758,17 @@
           },
           "subject": {
             "type": "string",
-            "description": "What the event is about: `sandbox`, `deletion`, a deployment ID, which starts with `dep_`, or an action ID, which starts with `act_`."
+            "description": "What the event is about: `sandbox`, `deletion`, `domain`, a deployment ID, which starts with `dep_`, or an action ID, which starts with `act_`."
           },
           "category": {
             "type": "string",
             "enum": [
               "sandbox",
               "deployment",
-              "deletion"
+              "deletion",
+              "domain"
             ],
-            "description": "What area of the App the event is about:\n- `sandbox`: the sandbox and its actions, such as file writes, commands, commits, and restores.\n- `deployment`: a deployment.\n- `deletion`: the App's deletion."
+            "description": "What area of the App the event is about:\n- `sandbox`: the sandbox and its actions, such as file writes, commands, commits, and restores.\n- `deployment`: a deployment.\n- `deletion`: the App's deletion.\n- `domain`: the App's custom domain."
           },
           "kind": {
             "type": "string",
@@ -6385,16 +6886,17 @@
                 },
                 "subject": {
                   "type": "string",
-                  "description": "What the event is about: `sandbox`, `deletion`, a deployment ID, which starts with `dep_`, or an action ID, which starts with `act_`."
+                  "description": "What the event is about: `sandbox`, `deletion`, `domain`, a deployment ID, which starts with `dep_`, or an action ID, which starts with `act_`."
                 },
                 "category": {
                   "type": "string",
                   "enum": [
                     "sandbox",
                     "deployment",
-                    "deletion"
+                    "deletion",
+                    "domain"
                   ],
-                  "description": "What area of the App the event is about:\n- `sandbox`: the sandbox and its actions, such as file writes, commands, commits, and restores.\n- `deployment`: a deployment.\n- `deletion`: the App's deletion."
+                  "description": "What area of the App the event is about:\n- `sandbox`: the sandbox and its actions, such as file writes, commands, commits, and restores.\n- `deployment`: a deployment.\n- `deletion`: the App's deletion.\n- `domain`: the App's custom domain."
                 },
                 "kind": {
                   "type": "string",
@@ -7458,6 +7960,124 @@
           "organization",
           "role",
           "credential"
+        ],
+        "additionalProperties": false
+      },
+      "Usage": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "plan": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "description": "The plan's ID, such as `free`."
+              },
+              "name": {
+                "type": "string",
+                "description": "The plan's name."
+              }
+            },
+            "required": [
+              "id",
+              "name"
+            ],
+            "additionalProperties": false,
+            "description": "The organization's plan, which sets the limits."
+          },
+          "period": {
+            "anyOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "start": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the period started.",
+                    "example": "2026-10-03T14:01:30.000Z"
+                  },
+                  "end": {
+                    "type": "string",
+                    "format": "date-time",
+                    "description": "When the period ends and usage starts again from zero.",
+                    "example": "2026-10-03T14:01:30.000Z"
+                  }
+                },
+                "required": [
+                  "start",
+                  "end"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The calendar month (UTC) that usage is counted over. `null` if the plan counts usage over the organization's whole life."
+          },
+          "apps": {
+            "type": "object",
+            "properties": {
+              "used": {
+                "type": "integer",
+                "minimum": 0,
+                "description": "The Apps the organization has, not counting deleted ones."
+              },
+              "limit": {
+                "anyOf": [
+                  {
+                    "type": "integer",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The most Apps the organization can have. `null` if the plan sets no limit."
+              }
+            },
+            "required": [
+              "used",
+              "limit"
+            ],
+            "additionalProperties": false,
+            "description": "Apps. At the limit, creating an App returns `403 app_limit_reached`."
+          },
+          "sandbox_hours": {
+            "type": "object",
+            "properties": {
+              "used": {
+                "type": "number",
+                "minimum": 0,
+                "description": "The hours the organization's sandboxes have run in the period."
+              },
+              "limit": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "description": "The hours they can run in the period. `null` if the plan sets no limit."
+              }
+            },
+            "required": [
+              "used",
+              "limit"
+            ],
+            "additionalProperties": false,
+            "description": "Sandbox hours. A sandbox runs while it's in use and stops when idle. At the limit, sandboxes stop, and requests that need one return `403 sandbox_limit_reached`."
+          }
+        },
+        "required": [
+          "plan",
+          "period",
+          "apps",
+          "sandbox_hours"
         ],
         "additionalProperties": false
       },

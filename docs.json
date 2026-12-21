@@ -125,7 +125,8 @@
           {
             "group": "Account",
             "pages": [
-              "GET /api/me"
+              "GET /api/me",
+              "GET /api/usage"
             ]
           },
           {
@@ -210,6 +211,7 @@
               "POST /api/apps/{id}/sessions/{session_id}/turns",
               "GET /api/apps/{id}/sessions/{session_id}/turns",
               "GET /api/apps/{id}/sessions/{session_id}/turns/{turn_id}",
+              "POST /api/apps/{id}/sessions/{session_id}/turns/{turn_id}/messages",
               "POST /api/apps/{id}/sessions/{session_id}/turns/{turn_id}/cancel",
               "POST /api/apps/{id}/sessions/{session_id}/turns/{turn_id}/decline",
               "GET /api/apps/{id}/sessions/{session_id}/events"
