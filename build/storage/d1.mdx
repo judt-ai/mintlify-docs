@@ -1,7 +1,8 @@
 ---
 title: "D1"
-description: "Store relational data, and change its schema with migrations."
+description: "Store relational data for a Judt App in D1, a SQLite database. Configure the binding, write migrations, run queries and transactions, and add search."
 ---
+
 D1 is a SQLite database that the whole App shares. Use it for relational data that you query across many entities, such as users, orders, and posts, and for full-text search with FTS5. For the state of one entity that needs coordination or realtime updates, use a [Durable Object](/build/storage/durable-objects).
 
 celld, the Judt runtime, implements the Cloudflare D1 API. Judt applies your migration files at deploy. This page explains how, and lists each place where celld is different from Cloudflare.
@@ -24,12 +25,12 @@ The following table describes the keys of a `d1_databases` entry:
 | `migrations_dir` | No | The directory of migration files. The default is `migrations`. |
 | `migrations_table` | No | The table that records applied migrations. The default is `d1_migrations`. |
 
-You don't provision the database. celld creates it on first use.
+You do not provision the database. celld creates it on first use.
 
 Each database has one writer. If one database receives too many writes, split the data across more databases.
 
 <Warning>
-Don't change `database_name` after data exists, and don't add, change, or remove `database_id`. A different identity opens an empty database, and the data stays under the old identity.
+Do not change `database_name` after data exists, and do not add, change, or remove `database_id`. A different identity opens an empty database, and the data stays under the old identity.
 </Warning>
 
 ## Write migrations
@@ -44,17 +45,17 @@ migrations/0002_add_users_plan.sql
 Migration files follow these rules:
 
 - Use flat files named `NNNN_description.sql`, directly in the migrations directory. Files run in name order, so the zero-padded number sets the order.
-- Each file runs in its own transaction. Don't write `BEGIN` or `COMMIT` statements in a migration. A `CREATE TRIGGER ... BEGIN ... END` statement is permitted.
-- Don't change a migration after a deploy or after the dev server applied it. A file that the dev server applied doesn't apply again when you change it. To change the schema again, add another file.
+- Each file runs in its own transaction. Do not write `BEGIN` or `COMMIT` statements in a migration. A `CREATE TRIGGER ... BEGIN ... END` statement is permitted.
+- Do not change a migration after a deploy or after the dev server applied it. A file that the dev server applied does not apply again when you change it. To change the schema again, add another file.
 
 ### How Judt applies migrations at deploy
 
 Judt applies pending migrations for each database when you deploy. The timing depends on whether the live version of the App already uses the database:
 
 - **A database that the live version uses**: migrations run before the deployed code goes live. If a migration fails, then the deploy stops with the `migration_failed` error (HTTP `422`). Nothing is published, and the live version keeps serving.
-- **A database that the live version doesn't use**: migrations run after the deployed code goes live. For a few seconds, the deployed code can see an empty database. If a migration fails, then the deployed version stays live and the deployment reports `migration_failed`.
+- **A database that the live version does not use**: migrations run after the deployed code goes live. For a few seconds, the deployed code can see an empty database. If a migration fails, then the deployed version stays live and the deployment reports `migration_failed`.
 
-If the App isn't published, then there is no live version, and all migrations run after the code goes live.
+If the App is not published, then there is no live version, and all migrations run after the code goes live.
 
 For more information about deploys, see [Deployments](/manage/concepts/deployments).
 
@@ -69,7 +70,7 @@ To remove or rename a column, use two deploys:
 
 ### Test migrations on the dev server
 
-The dev server applies migrations the same way to the dev database. Each time a build starts to serve, it applies the files that the dev database doesn't have yet. App code uses `env.DB` and never applies migrations.
+The dev server applies migrations the same way to the dev database. Each time a build starts to serve, it applies the files that the dev database does not have yet. App code uses `env.DB` and never applies migrations.
 
 If a migration fails on the dev server, then the preview request fails with `preview_failed` and the SQL error. The failed file rolls back. Correct the file, and the next rebuild applies it.
 
@@ -98,7 +99,7 @@ const rows = await env.DB.prepare("SELECT id, title FROM posts").raw();
 
 Follow these rules when you query:
 
-- Always bind values with `?` or `?NNN` placeholders. Don't put user input into the SQL text.
+- Always bind values with `?` or `?NNN` placeholders. Do not put user input into the SQL text.
 - The `prepare` method accepts one statement only. To run more than one statement, use the `batch` or `exec` method.
 - `RETURNING` clauses work with the `first` and `all` methods.
 - To page through large results, use keyset pagination, for example `WHERE id > ? ORDER BY id LIMIT ?`.
@@ -121,7 +122,7 @@ For an optional value, bind `value ?? null`.
 
 ## Run statements in a transaction
 
-Application SQL can't use `BEGIN`, `COMMIT`, `ROLLBACK`, or `SAVEPOINT`. Instead, use the `batch` method. It runs all of its statements in one transaction and one round trip:
+Application SQL cannot use `BEGIN`, `COMMIT`, `ROLLBACK`, or `SAVEPOINT`. Instead, use the `batch` method. It runs all of its statements in one transaction and one round trip:
 
 ```js
 await env.DB.batch([
@@ -130,7 +131,7 @@ await env.DB.batch([
 ]);
 ```
 
-A statement in a batch can't use the result of an earlier statement. Put the condition in the SQL instead, with `WHERE`, `ON CONFLICT DO NOTHING`, `CHECK`, or `UNIQUE`. For read-then-write logic, use a Durable Object.
+A statement in a batch cannot use the result of an earlier statement. Put the condition in the SQL instead, with `WHERE`, `ON CONFLICT DO NOTHING`, `CHECK`, or `UNIQUE`. For read-then-write logic, use a Durable Object.
 
 Each `run` call is one round trip. To reduce round trips, put related statements in one batch.
 

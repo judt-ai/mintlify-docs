@@ -1,20 +1,21 @@
 ---
-title: "Development & Sandboxes"
-description: "Edit files, run commands, commit, and test an App in its Linux sandbox."
+title: "Development sandbox"
+description: "How the Linux sandbox of an App starts and stops, its limits and reserved paths, and how to edit files, run commands, and commit changes through the API."
 ---
 
-Every App has an isolated Linux sandbox (MicroVM) where you and your agents edit source files, run shell commands, manage Git commits, and test the App on a live dev server before publishing to production. This enables you to edit and create fully functional Apps, preview changes, and have full capability to build what you need.
+Each App has an isolated Linux sandbox. In the sandbox, you and your agents edit source files, run commands, make Git commits, and test the App on a dev server.
 
-When you deploy an App, it will take what's actively in the development environment and attempt to deploy that to production.
+Changes in the sandbox do not change production. When you deploy, Judt commits the files in the sandbox and publishes that commit. See [Commits and deployments](/manage/concepts/deployments).
 
 ## Sandbox lifecycle
 
-You do not need to actively manage the development environment state. Judt manages the sandbox lifecycle automatically:
+Judt starts and stops the sandbox for you:
 
-- **Stopped**: When you create an App with `POST /api/apps`, its `sandbox_status` is `"stopped"`.
-- **Starts on demand**: Any request that reads or changes the sandbox starts it automatically. On the first start, Judt initializes the `/app` working directory from the App's template.
-- **Stops when idle**: After 5 minutes with no API actions and no preview requests, Judt commits any uncommitted changes in `/app`, saves a durable backup, and stops the sandbox.
-- **Manual stop**: If you want, you can stop a sandbox. Its not necessary.  `POST /api/apps/{id}/stop` will commit changes, back up `/app`, and stop the sandbox immediately.
+- **A new App has a stopped sandbox.** After `POST /api/apps`, the `sandbox_status` is `"stopped"`.
+- **The sandbox starts on demand.** A request that needs the sandbox starts it. On the first start, Judt copies the App's template to `/app`.
+- **The sandbox stops when it is idle.** This occurs after 5 minutes with no API actions and no preview requests. Judt first commits the changes in `/app` and saves a durable backup.
+
+You do not need to stop a sandbox yourself. To stop it before it is idle, call `POST /api/apps/{id}/stop`. This request also commits and backs up your changes.
 
 ### Which endpoints start the sandbox
 
@@ -25,32 +26,37 @@ You do not need to actively manage the development environment state. Judt manag
 
 ### Sandbox status values
 
-The `sandbox_status` field on the App object has one of these values:
+The `sandbox_status` field of the App has one of these values:
 
 | Status | Meaning |
 | --- | --- |
-| `stopped` | The sandbox is not running. All committed files and auto-saved changes are stored in a durable recovery point. |
-| `starting` | The sandbox container is starting and restoring `/app`. Requests that need the sandbox wait for it to finish starting (up to 120 seconds). |
-| `running` | The sandbox is active and ready for file operations, commands, and preview requests. |
-| `stopping` | The sandbox is committing changes, saving a backup, and shutting down. |
-| `failed` | The sandbox failed to start. Check `sandbox_error` on the App object (`code`, `message`, `at`, `retry_at`). Sending a new sandbox request retries the start. |
+| `stopped` | The sandbox does not run. Your files are in a durable backup. |
+| `starting` | The sandbox starts and restores `/app`. Requests that need the sandbox wait for up to 120 seconds. |
+| `running` | The sandbox is ready for file requests, commands, and previews. |
+| `stopping` | The sandbox commits changes, saves a backup, and stops. |
+| `failed` | The last start failed. `sandbox_error` says why (`code`, `message`, `at`, `retry_at`). The next request that needs the sandbox starts it again. |
+
+### Sandbox hours
+
+Your plan can set the number of hours that the sandboxes of your organization can run in a period. At the limit, sandboxes stop, and a request that needs one returns `403 sandbox_limit_reached`. Published Apps continue to serve. To see the hours used, the limit, and the end of the period, call `GET /api/usage`.
 
 ## Environment and limits
 
-Inside the sandbox, your App lives in `/app`:
+The files of your App are in `/app`:
 
 | Property | Value |
 | --- | --- |
 | Working directory | `/app` |
 | Linux user | `editor` |
-| `/app` storage limit | `768 MiB` |
-| Single file size limit (API) | `1 MiB` (`413 file_limit` when exceeded) |
-| Sandbox memory | `2 GiB` |
+| Storage in `/app` | `768 MiB` |
+| Size of one source file | `4 MiB`. A larger file returns `413 file_limit`. |
+| Size of the source | `64 MiB` and `8,192` files in total. This includes the Git history, and does not include files that `.gitignore` ignores. |
+| Memory | `2 GiB` |
 | Dev server | `celld dev` on port `3000`. It starts with the sandbox. If it stops, `POST /api/apps/{id}/preview` starts it again. |
 
 ### Reserved paths
 
-All file paths in the API are relative to `/app` and cannot start with `/` or contain `..`. The Files API blocks direct access to runtime, dependency, and Git metadata paths (`400 reserved_path`):
+File paths in the API are relative to `/app`. A path cannot start with `/` or contain `..`. The API returns `400 reserved_path` for these names, at any level of the path:
 
 - `.celld`
 - `.dev.vars` and `.dev.vars.*`
@@ -59,16 +65,17 @@ All file paths in the API are relative to `/app` and cannot start with `/` or co
 - `.git`
 - `dist`
 - `.cache`
+- `.judt-dev.json` and `.judt-dev.js`
 
 The `.agents/skills/judt-apps` directory is read-only. You can read its files, but a write returns `400 reserved_path`.
 
-To install packages in `node_modules` or build output into `dist`, run a shell command with `POST /api/apps/{id}/commands`. To set environment credentials, use [Secrets](/manage/secrets).
+To install packages or run a build, run a shell command with `POST /api/apps/{id}/commands`. To give the App a credential, use [Secrets](/manage/secrets).
 
 ## Read and write files
 
 ### List and search files
 
-Call `GET /api/apps/{id}/files` to list files in `/app`, filter by glob, or search file contents:
+To list or search the files in `/app`, call `GET /api/apps/{id}/files`:
 
 ```bash
 curl "https://api.judt.ai/api/apps/$APP_ID/files?glob=src/**/*.ts&pattern=fetch" \
@@ -78,39 +85,39 @@ curl "https://api.judt.ai/api/apps/$APP_ID/files?glob=src/**/*.ts&pattern=fetch"
 | Query parameter | Description |
 | --- | --- |
 | `path` | Returns only files whose path contains this text. The match ignores case. |
-| `glob` | File name or path pattern, such as `*.js` or `src/**/*.ts`. |
-| `content` | Literal text substring to search for inside UTF-8 files. |
-| `pattern` | Perl-compatible regular expression (PCRE) to search for inside UTF-8 files. Cannot be combined with `content`. |
+| `glob` | Returns only files whose path matches this pattern, from the root of the App. `*.json` matches only files at the root. `**/*.json` matches files at all levels. |
+| `content` | Returns only files that contain this text. |
+| `pattern` | Returns only files with a line that matches this regular expression, in Perl syntax. You cannot use it with `content`. |
 | `sort` | `path` (default), `-path`, `size`, or `-size`. |
 
-When you pass `content` or `pattern`, each matching file in `results` includes `match_count` and up to 20 `matches` (`[{ "line": 12, "text": "..." }]`).
+The list does not include files that `.gitignore` ignores. If you send `content` or `pattern`, each file in `results` has a `match_count` and up to 20 `matches` (`[{ "line": 12, "text": "..." }]`).
 
 ### Read a file
 
-Call `GET /api/apps/{id}/files/{path}` to read a file:
+To read a file, call `GET /api/apps/{id}/files/{path}`:
 
 ```bash
 curl "https://api.judt.ai/api/apps/$APP_ID/files/src/index.js?lines=1-50" \
   -H "Authorization: Bearer $JUDT_API_KEY"
 ```
 
-- **Text files**: Returns JSON with `path`, `size`, `binary: false`, `content`, and `line_count`. It also includes `lines` when you pass `?lines=120`, `?lines=120-180`, or `?lines=120-`.
-- **Binary files**: A JSON request returns metadata with `binary: true` and no `content`. Send `Accept: application/octet-stream` to download the raw bytes.
-- **ETag caching**: Every response includes an `ETag` header (the quoted SHA-256 hash of the file). Send `If-None-Match: "<etag>"` on later reads to receive `304 Not Modified` when the file has not changed.
+- **Text files**: The response is JSON with `path`, `size`, `binary: false`, `content`, and `line_count`. To read some of the lines, send `lines`: one line (`120`), a range (`120-180`), or a start (`120-`).
+- **Binary files**: The JSON response has `binary: true` and no `content`. To download the bytes, send `Accept: application/octet-stream`.
+- **File versions**: Each response has an `ETag` header, which is the SHA-256 hash of the file in quotes. If you send it in `If-None-Match` and the file did not change, the response is `304 Not Modified`.
 
 ### Write or delete a file
 
-Call `PUT /api/apps/{id}/files/{path}` to create or replace a file (up to 1 MiB). Parent directories are created automatically.
+To create or replace a file, call `PUT /api/apps/{id}/files/{path}`. A file can have up to 4 MiB. The API creates the parent directories.
 
 - **Text files**: Send `Content-Type: application/json` with `{"content": "..."}`.
-- **Binary files**: Send `Content-Type: application/octet-stream` with the raw file bytes as the request body.
-- **Concurrency control**: Send `If-Match: "<etag>"` to update the file only if its current `ETag` matches, or `If-None-Match: *` to create the file only if it does not exist yet. If the condition fails, the API returns `412 precondition_failed`.
+- **Binary files**: Send `Content-Type: application/octet-stream` with the bytes of the file as the body.
+- **Conditions**: To replace a file only if it did not change, send its `ETag` in `If-Match`. To create a file only if it does not exist, send `If-None-Match: *`. If the condition is false, the API returns `412 precondition_failed`.
 
-Call `DELETE /api/apps/{id}/files/{path}` to delete a file and clean up any empty parent directories. You can also pass `If-Match: "<etag>"` on `DELETE`.
+To delete a file, call `DELETE /api/apps/{id}/files/{path}`. The API also removes parent directories that become empty. `DELETE` accepts `If-Match` too.
 
 ## Run shell commands
 
-Call `POST /api/apps/{id}/commands` to run a shell command with Bash inside `/app`:
+To run a Bash command in `/app`, call `POST /api/apps/{id}/commands`:
 
 ```bash
 curl -X POST https://api.judt.ai/api/apps/$APP_ID/commands \
@@ -122,7 +129,9 @@ curl -X POST https://api.judt.ai/api/apps/$APP_ID/commands \
   }'
 ```
 
-The command runs as `editor` in `/app`. It does not get the App's Secrets, and its output shows any Secret value as `[secret:NAME]`.
+The command runs as the `editor` user. It does not get the App's Secrets. If its output contains a Secret value, the API replaces the value with `[secret:NAME]`.
+
+The response is similar to the following:
 
 ```json
 {
@@ -137,10 +146,10 @@ The command runs as `editor` in `/app`. It does not get the App's Secrets, and i
 }
 ```
 
-- `timeout_seconds`: `1` to `120` seconds (default `60`). If the command exceeds the timeout, the API terminates the process group and returns `status: "timed_out"`.
-- `status`: If the command ends without a result, for example because the sandbox was lost, the API returns `status: "interrupted"` and `exit_code` is `null`. The effects of the command are unknown, and it does not run again.
-- `exit_code`: A non-zero exit code still returns HTTP `200` with `status: "completed"`. Always check `exit_code` in the response body.
-- `output`: Combined `stdout` and `stderr`, up to `64 KiB` (`truncated: true` if output exceeded 64 KiB).
+- `timeout_seconds` is `1` to `120`. The default is `60`. If the command runs longer, the API stops it and returns `status: "timed_out"`.
+- `exit_code` is the exit code of the command. A command that fails also returns HTTP `200` with `status: "completed"`, so always check `exit_code`.
+- `status` is `"interrupted"` if the command ends without a result, for example because the sandbox was lost. Then `exit_code` is `null`, and the effects of the command are unknown. The API does not run the command again.
+- `output` has `stdout` and `stderr` together, up to 64 KiB. If there is more, `truncated` is `true`.
 
 ## Inspect Git status, commits, and restore
 
@@ -148,7 +157,7 @@ The `/app` directory is a Git repository.
 
 ### Inspect uncommitted changes
 
-Call `GET /api/apps/{id}/git` with a `mode` query parameter. The response has Git's output in the `output` field:
+Call `GET /api/apps/{id}/git` with a `mode` parameter. The `output` field of the response has the output of Git:
 
 | `mode` | Output |
 | --- | --- |
@@ -159,13 +168,14 @@ Call `GET /api/apps/{id}/git` with a `mode` query parameter. The response has Gi
 
 ### Commit changes
 
-Call `POST /api/apps/{id}/commits` with a single-line `message` (`1` to `240` characters) to stage all changes in `/app`, create a Git commit, and save a durable backup.
+To commit all changes in `/app` and save a durable backup, call `POST /api/apps/{id}/commits`. Send a `message` of one line, `1` to `240` characters.
 
 ### Restore an earlier commit
 
-Call `POST /api/apps/{id}/restore` with `{"commit_id": "cmt_..."}` to reset the sandbox working tree (`/app`) to that commit. Restoring a commit updates the sandbox only; it does not change what is running in production until you deploy.
+To reset the files in `/app` to an earlier commit, call `POST /api/apps/{id}/restore` with `{"commit_id": "cmt_..."}`. This request changes only the sandbox. Production does not change until you deploy.
 
 ## Next steps
 
-- Test your sandbox on the dev server in [Previews and access](/manage/concepts/previews) and [Test on the dev server](/build/dev-server).
-- Publish a commit to production in [Commits and deployments](/manage/concepts/deployments).
+- To open the dev server in a browser, see [Previews and access](/manage/concepts/previews).
+- To test your code, see [Test on the dev server](/build/dev-server).
+- To publish a commit to production, see [Commits and deployments](/manage/concepts/deployments).

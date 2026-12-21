@@ -1,14 +1,14 @@
 ---
 title: "Configure wrangler.json"
 sidebarTitle: "wrangler.json"
-description: "The keys that Judt accepts in the wrangler.json file, and how each binding becomes a property of env."
+description: "The keys that Judt accepts in the wrangler.json file of an App, the rules for binding and store names, the refused keys, and the compatibility flags."
 ---
 
 The `wrangler.json` file configures the Worker and declares its bindings. It sits at the root of the App. celld, the Judt runtime, reads the Cloudflare Wrangler format, and Judt accepts a subset of its keys. Deploy refuses a file that sets any other key.
 
 ## File format
 
-Use a `wrangler.json` file or a `wrangler.jsonc` file. A `wrangler.jsonc` file can contain comments. Keep only one of them: celld reads `wrangler.jsonc` first, and deploy refuses a source that has both. The `wrangler.toml` format isn't supported, and deploy refuses a source that has only a `wrangler.toml` file. These cases return the `unsupported_deploy_configuration` code.
+Use a `wrangler.json` file or a `wrangler.jsonc` file. A `wrangler.jsonc` file can contain comments. Keep only one of them: celld reads `wrangler.jsonc` first, and deploy refuses a source that has both. The `wrangler.toml` format is not supported, and deploy refuses a source that has only a `wrangler.toml` file. These cases return the `unsupported_deploy_configuration` code.
 
 The file must contain one object. The rules on this page apply to both file names.
 
@@ -31,7 +31,7 @@ The following table lists the top-level keys that configure the Worker:
 
 | Key | Type | Description |
 |---|---|---|
-| `name` | String | Required. The App's name, in lowercase letters, digits, and hyphens. Durable Object IDs come from this name, so don't change it after the first deploy. |
+| `name` | String | Required. The App's name, in lowercase letters, digits, and hyphens. Durable Object IDs come from this name, so do not change it after the first deploy. |
 | `main` | String | Required. The entry module: a relative path to a `.js` or `.mjs` file, such as `index.js` or `dist/index.js`, without a leading `./`. |
 | `no_bundle` | Boolean | If `true`, then deploy uses the entry module as it is, without bundling. Default: `false`. For more information, see [npm packages and builds](/build/npm-and-builds#deploy-bundled-output). |
 | `compatibility_date` | String | The compatibility date, such as `2026-09-17`. For more information, see [Compatibility settings](#compatibility-settings). |
@@ -73,14 +73,14 @@ Each binding name becomes a property of `env` in your code. For example, `"bindi
 
 - A binding name, such as `binding` or a Durable Object binding's `name`, must be a JavaScript identifier of up to 64 characters.
 - Each binding name can appear only one time across `durable_objects`, `d1_databases`, `kv_namespaces`, and `r2_buckets`.
-- A store name, such as `database_name`, a KV `id`, or `bucket_name`, can contain letters, digits, underscores, and hyphens, and must start with a letter or a digit. The limit is 63 characters.
+- A store name, such as `database_name`, a KV `id`, or `bucket_name`, can contain letters, digits, underscores, and hyphens. It must start with a letter or a digit, and can have up to 63 characters.
 - Each class that the file names, such as a Durable Object's `class_name` or a Workflow's `class_name`, must be exported from the entry module.
 
 celld creates each store on first use, and the store name is its identity. A changed store name opens a new, empty store. For more information, see [The App contract](/build/app-contract#binding-creation-on-first-use).
 
 ## Refused keys
 
-Deploy refuses every top-level key that isn't in the preceding tables, with the `unsupported_deploy_configuration` code. The refused keys include the following:
+Deploy refuses every top-level key that is not in the preceding tables, with the `unsupported_deploy_configuration` code. The refused keys include the following:
 
 - `$schema`
 - `routes`
@@ -95,7 +95,7 @@ To run a build step, use the `build` script in the `package.json` file instead o
 
 ## Compatibility settings
 
-Keep the `compatibility_date` of the App. celld obeys only the compatibility flags in the following table. It accepts all other flags with no effect. Node.js built-in modules are always available, so you don't need the `nodejs_compat` flag.
+Keep the `compatibility_date` of the App. celld obeys only the compatibility flags in the following table. It accepts all other flags with no effect. Node.js built-in modules are always available, with or without the `nodejs_compat` flag.
 
 Some flags turn on by default from a compatibility date. To turn one off on a later date, set the flag that the "Off flag" column names.
 
@@ -105,6 +105,7 @@ Some flags turn on by default from a compatibility date. To turn one off on a la
 | `fetcher_no_get_put_delete` | `fetcher_has_get_put_delete` | 2024-03-26 | Removes the deprecated `get()`, `put()`, and `delete()` HTTP methods from stubs. |
 | `queue_json_messages` | `queue_v8_messages` | 2024-03-18 | Queue message bodies default to JSON instead of the V8 structured-clone format. |
 | `assets_navigation_prefers_asset_serving` | `assets_navigation_has_no_effect` | 2025-04-01 | A browser navigation that matches no asset file gets the `not_found_handling` response. |
-| `js_rpc` | None | Flag only | Allows RPC on a Durable Object class that doesn't extend `DurableObject`. |
+| `nodejs_compat` | None | Flag only | From a compatibility date of 2025-04-01, puts vars and Secrets in `process.env`. From 2025-09-15, `process.cwd()` is `/bundle`. |
+| `js_rpc` | None | Flag only | Allows RPC on a Durable Object class that does not extend `DurableObject`. |
 | `sqlite_vec` | None | Flag only | Gives SQLite-backed Durable Objects a pre-1.0 version of the sqlite-vec extension. |
 | `websocket_standard_binary_type` | None | Flag only | `binaryType` defaults to `"blob"`, so a binary WebSocket message arrives as a `Blob`. Without the flag, it arrives as an `ArrayBuffer`. |

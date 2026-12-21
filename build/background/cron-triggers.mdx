@@ -1,10 +1,11 @@
 ---
 title: "Cron Triggers"
-description: "Run a job on a schedule."
+description: "Run a job on a schedule in a Judt App with Cron Triggers. Write cron expressions, handle the event, and learn how retries and missed runs work."
 ---
+
 A Cron Trigger runs the `scheduled` handler of your App on a schedule. Use Cron Triggers for cleanup, digests, polls of an upstream service, and summaries.
 
-celld, the Judt runtime, runs each occurrence one time across all of its nodes, so you don't need a lock.
+celld, the Judt runtime, runs each occurrence one time across all of its nodes, so you do not need a lock.
 
 ## Configure
 
@@ -18,9 +19,9 @@ Add the schedules to `triggers.crons` in the `wrangler.json` file:
 }
 ```
 
-The `triggers` object has one key, `crons`. A Cron Trigger needs a `main` entry module that exports a `scheduled` handler. If an expression isn't valid, then the deploy stops.
+The `triggers` object has one key, `crons`. A Cron Trigger needs a `main` entry module that exports a `scheduled` handler. If an expression is not valid, then the deploy stops.
 
-All times are UTC. To run a job at a user's local time, convert that time to UTC. Daylight saving time doesn't change the UTC schedule, so the job runs one hour earlier or later in local time when the clocks change. Tell the people who depend on the job about this shift.
+All times are UTC. To run a job at a user's local time, convert that time to UTC. Daylight saving time does not change the UTC schedule, so the job runs one hour earlier or later in local time when the clocks change. Tell the people who depend on the job about this shift.
 
 ## Write a cron expression
 
@@ -68,7 +69,7 @@ export default {
 The `controller` object has the following members:
 
 - `cron`: the expression text, exactly as it appears in the `wrangler.json` file.
-- `scheduledTime`: the scheduled minute, in milliseconds. It doesn't change on a retry, so you can use it as the job ID.
+- `scheduledTime`: the scheduled minute, in milliseconds. It does not change on a retry, so you can use it as the job ID.
 - `noRetry()`: stops retries for this occurrence.
 
 ## Retries and missed runs
@@ -76,7 +77,7 @@ The `controller` object has the following members:
 celld runs scheduled handlers with the following behavior:
 
 - One node runs each occurrence.
-- Handlers of one App don't overlap. A slow run delays the next run.
+- Handlers of one App do not overlap. A slow run delays the next run.
 - If the handler throws, then celld retries it after 4 seconds, and doubles the delay each time, for a maximum of six attempts. Retries stop at the next occurrence. A restart removes a pending retry.
 - After downtime, only the last missed occurrence runs.
 
@@ -94,7 +95,7 @@ We recommend that the cron handler start the work and leave the slow parts to ot
 
 ## Test a scheduled job
 
-The dev server runs Cron Triggers on their schedule, but you can't start one manually. To test a job, put it in a function, and call that function from a temporary route:
+The dev server runs Cron Triggers on their schedule, but you cannot start one manually. To test a job, put it in a function, and call that function from a temporary route:
 
 ```js index.js
 // TEMPORARY: remove this route after the test.

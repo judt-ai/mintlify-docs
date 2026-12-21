@@ -1,50 +1,148 @@
 ---
 title: "Authenticate to the API and the MCP server"
 sidebarTitle: "Authentication"
-description: "Send an API key or an OAuth access token with each request to the Judt API and the Judt MCP server."
+description: "Send an API key or an OAuth access token to the Judt API and the MCP server. Learn how people and agents get each credential, and how to stop access."
 ---
 
-Send a credential in the `Authorization` header of each request to the Judt REST API (`https://api.judt.ai/api`) and the Judt MCP server (`https://api.judt.ai/mcp`).
+Each request to the Judt API and the Judt MCP server needs a credential in the `Authorization` header. The credential is an API key or an OAuth access token.
 
-| Path | Who uses it | Access scope | How to start |
+- The API is at `https://api.judt.ai/api`.
+- The MCP server is at `https://api.judt.ai/mcp`.
+
+| Credential | Who uses it | What it reaches | How to get it |
 | --- | --- | --- | --- |
-| **API key** _(primary)_ | Scripts, CI jobs, and agents | All Apps in one organization, or one App | Create a `judt_...` key on the [API keys](https://judt.ai/api-keys) page, or create a short-lived App token with `POST /api/tokens`. |
-| **Agent OAuth** | Coding agents and MCP clients | All Apps in one organization (`apps:read`, `apps:write`) | Connect an OAuth client to the MCP server, or follow [`https://judt.ai/auth.md`](https://judt.ai/auth.md). |
+| **API key** | Scripts, CI jobs, and backends | All Apps in one organization | Create a key on the [API keys](https://judt.ai/api-keys) page. |
+| **App token** | An agent that works on one App | One App, for up to 24 hours | Call `POST /api/tokens` with an API key. |
+| **OAuth access token** | Agents, MCP clients, and the Judt CLI | All Apps in one organization, with the scopes that you approve | Sign in from the client. See [OAuth](#oauth). |
 
-## API keys (primary)
+## API keys
 
-An API key is the primary credential for scripts, CI jobs, and agents. Each API key starts with `judt_`. Send the key as a bearer token:
+An API key starts with `judt_`. Send the key as a bearer token:
 
 ```http
 Authorization: Bearer judt_...
 ```
 
-- **Create a key in the dashboard**: On the [API keys](https://judt.ai/api-keys) page, click **Create key**. Set a name and an expiration time (`1 day` to `90 days`, or `No expiration`). Copy the key. The dashboard shows the full key one time only. A key from the dashboard reaches all Apps in the organization.
-- **Create an App token with the API**: To give an agent access to only one App, use an organization-wide API key to call `POST /api/tokens`. This endpoint creates a token for one App that expires after `60` to `86400` seconds (up to 24 hours). See [Give an agent access to a single App](/manage/guides/agent-access).
-- **Check a credential**: Call `GET /api/me` to see the person, the organization, the role, and whether the credential reaches one App or all Apps.
-- **Revoke a key**: On the [API keys](https://judt.ai/api-keys) page, open the menu of the key and click **Revoke**. The key stops working immediately.
+### Create an API key
 
-## Agent OAuth
+1. Open the [API keys](https://judt.ai/api-keys) page, and click **Create key**.
+2. Set a name and an expiration time, from `1 day` to `90 days`, or `No expiration`.
+3. Copy the key. The dashboard shows the full key one time only.
 
-With OAuth, you approve an agent or MCP client in your browser. You do not copy a key. The access token acts as you in the organization that you select and uses the `apps:read` and `apps:write` scopes.
+### Create an App token
 
-An agent can start OAuth in two ways:
+An App token is an API key that reaches only one App. To create one, call `POST /api/tokens` with an organization-wide API key. The token works for `60` to `86400` seconds (24 hours), and never longer than the key that created it. See [Give an agent access to a single App](/manage/guides/agent-access).
 
-- **From the MCP server**: Connect an MCP client that supports OAuth (such as Claude Code, Cursor, VS Code, claude.ai, or ChatGPT) to `https://api.judt.ai/mcp` without an `Authorization` header. The server returns `401 Unauthorized` with the `resource_metadata` URL in the `WWW-Authenticate` header, and the client opens your browser so you can sign in and approve access. See [Connect to MCP](/connect-to-mcp).
-- **From `auth.md`**: An agent can register itself with only the email address of its user. For the full procedure, see [`https://judt.ai/auth.md`](https://judt.ai/auth.md):
-  1. Read the server metadata at `https://judt.ai/.well-known/oauth-authorization-server`.
-  2. Register at `POST https://judt.ai/api/auth/agent/identity` with `type: "service_auth"` and the email address in `login_hint`.
-  3. Give the verification link (`https://judt.ai/device`) and the user code to the user. Only the account with that email address can approve the code.
-  4. Poll `POST https://judt.ai/api/auth/oauth2/token` until the user approves access. The response has an access token and an identity assertion.
-  5. To get a new access token, send the identity assertion to the same endpoint.
+### Check a credential
 
-An agent that already uses the OAuth device flow can register as an OAuth client instead. An agent that uses the Personal Agent Protocol starts at `https://judt.ai/.well-known/poppy.json`. `auth.md` describes both.
+Call `GET /api/me`. The response gives the person, the organization, the role, and the type of credential. If the credential reaches only one App, `credential.app_id` gives the ID of that App.
 
-To disconnect an agent, go to [Connections](https://judt.ai/connections) and click **Disconnect**. An agent can also revoke its own refresh token at `POST https://judt.ai/api/auth/oauth2/revoke`.
+### Revoke an API key
 
-## Other details
+On the [API keys](https://judt.ai/api-keys) page, open the menu of the key, and click **Revoke**. The key stops working immediately.
 
-- **Organization roles**: Every API key and OAuth token acts as you in one organization and has your role (`owner`, `admin`, or `member`). An agent cannot do an action that your role does not allow.
-- **Tokens that open a private App**: To open a published App (`https://<slug>.judt.dev`) that uses `password` or `private` visibility without a browser sign-in, create a 5-minute visitor token with `POST /api/apps/{id}/visitor-tokens`. Send this token in the `X-Judt-Access-Token` header or the `access_token` URL parameter. See [Previews and access](/manage/concepts/previews).
+## OAuth
 
-For OAuth scopes, token lifetimes, DPoP key binding, role permissions, and error codes, see the [API reference](/api-reference/introduction).
+With OAuth, you approve an agent or an MCP client in your browser, and you do not copy a key. The access token acts as you in the organization that you select. It has the scopes that you approve: `apps:read` and `apps:write`.
+
+An agent can use the first of these methods that its tools allow:
+
+| What the agent has | Method |
+| --- | --- |
+| An MCP client with OAuth | Add `https://api.judt.ai/mcp` with no `Authorization` header. The client opens your browser, and you sign in and approve access. See [Connect to MCP](/connect-to-mcp). |
+| A shell | Run `judt auth login --device`. The CLI prints a link and a code for you to approve. See [Use the Judt CLI](/manage/guides/cli). |
+| HTTP requests, and access to the email of your address | Sign in with an emailed code. See [`auth.md`](https://judt.ai/auth.md#sign-in-with-an-emailed-code). |
+| HTTP requests only | Register with your email address. See [`auth.md`](https://judt.ai/auth.md#registration-with-an-email-address). |
+| HTTP requests, and no user yet | Register without a person. See [Agents without a user](#agents-without-a-user). |
+
+[`https://judt.ai/auth.md`](https://judt.ai/auth.md) has the full procedure for each HTTP method. An agent that uses the Personal Agent Protocol starts at `https://judt.ai/.well-known/poppy.json`.
+
+### Agents without a user
+
+An agent that has no user can register without a person. Judt makes an organization for the agent, with these limits: one App, one sandbox hour in total, and no access to the Judt agent.
+
+A person can claim the App later. The App then moves to that person's organization, and the agent gets new tokens for it. If no person claims the App in 30 days, Judt deletes it. For the procedure, see [`auth.md`](https://judt.ai/auth.md#registration-without-a-person).
+
+### OAuth device flow
+
+An agent that already supports the OAuth device flow ([RFC 8628](https://www.rfc-editor.org/rfc/rfc8628)) can use it with dynamic client registration ([RFC 7591](https://www.rfc-editor.org/rfc/rfc7591)). The endpoints are in the authorization server metadata at `https://judt.ai/.well-known/oauth-authorization-server`.
+
+<Steps>
+  <Step title="Register the client">
+    Register one time, and keep the `client_id` from the response. You see the `client_name` when you approve access.
+
+    ```bash
+    curl -X POST https://judt.ai/api/auth/oauth2/register \
+      -H "Content-Type: application/json" \
+      -d '{
+        "client_name": "AGENT_NAME",
+        "grant_types": ["urn:ietf:params:oauth:grant-type:device_code", "refresh_token"],
+        "response_types": [],
+        "token_endpoint_auth_method": "none"
+      }'
+    ```
+  </Step>
+  <Step title="Get a code">
+    Send one `resource` parameter for each server that the agent uses. Without a `resource` parameter, the token works only on the API.
+
+    ```bash
+    curl -X POST https://judt.ai/api/auth/device/code \
+      -d "client_id=CLIENT_ID" \
+      --data-urlencode "scope=apps:read apps:write offline_access" \
+      --data-urlencode "resource=https://api.judt.ai" \
+      --data-urlencode "resource=https://api.judt.ai/mcp"
+    ```
+
+    The response has a `device_code`, a `user_code`, a `verification_uri_complete`, an `expires_in` time, and an `interval`. The code works for 10 minutes. The `device_code` is a secret for the agent only.
+  </Step>
+  <Step title="Approve access">
+    The agent gives you the `verification_uri_complete` link and the `user_code`. Open the link, and sign in. Make sure that the page shows the same code, select an organization, and approve.
+  </Step>
+  <Step title="Get the tokens">
+    The agent sends this request after each `interval` seconds, until you approve:
+
+    ```bash
+    curl -X POST https://judt.ai/api/auth/oauth2/token \
+      --data-urlencode "grant_type=urn:ietf:params:oauth:grant-type:device_code" \
+      -d "device_code=DEVICE_CODE" \
+      -d "client_id=CLIENT_ID"
+    ```
+
+    Before you approve, the response is `400` with one of these errors:
+
+    | Error | What the agent does |
+    | --- | --- |
+    | `authorization_pending` | Sends the request again after `interval` seconds. |
+    | `slow_down` | Adds 5 seconds to `interval`, and then sends the request again. |
+    | `access_denied` | Stops. You refused access. |
+    | `expired_token` | Gets another code. |
+
+    After you approve, the response has an `access_token` that works for one hour and a `refresh_token` that works for 30 days.
+  </Step>
+  <Step title="Refresh the tokens">
+    Before the access token expires, the agent gets a new one:
+
+    ```bash
+    curl -X POST https://judt.ai/api/auth/oauth2/token \
+      -d "grant_type=refresh_token" \
+      -d "refresh_token=REFRESH_TOKEN" \
+      -d "client_id=CLIENT_ID"
+    ```
+
+    Each response has a new `refresh_token`. The agent keeps the new token and discards the old one.
+  </Step>
+</Steps>
+
+### Disconnect an agent
+
+Open [Connections](https://judt.ai/connections), and click **Disconnect** for the agent. Its tokens stop working. An agent can also revoke its own refresh token or identity assertion at `POST https://judt.ai/api/auth/oauth2/revoke`.
+
+## Organization roles
+
+Each API key and OAuth token acts as you in one organization, and has your role: `owner`, `admin`, or `member`. An agent cannot do an action that your role does not allow. See [Organization roles](/api-reference/introduction#organization-roles).
+
+## Tokens that open a private App
+
+A Judt credential does not open a published App that has `password` or `private` visibility. To open one without a browser sign-in, create a visitor token with `POST /api/apps/{id}/visitor-tokens`. The token works for 5 minutes. See [Visitor tokens](/manage/concepts/previews#visitor-tokens).
+
+For OAuth scopes, token lifetimes, DPoP key binding, and error codes, see the [API reference](/api-reference/introduction).

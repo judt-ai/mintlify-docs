@@ -1,24 +1,25 @@
 ---
 title: "Troubleshoot an App"
-description: "Use App events to see what happened to an App, and App logs to see what its code did."
+description: "Use App events to see what happened to an App, use App logs to see what its code did, and follow the steps for common failures."
 ---
-Judt gives you two observability streams for every App:
 
-- **App events (`/api/apps/{id}/events`)** record platform lifecycle transitions, actions, and errors across the sandbox, deployments, and App deletion.
-- **App logs (`/api/apps/{id}/logs`)** capture HTTP request logs, `console.*` output, uncaught exceptions, bundler errors, and runtime transitions from both the development sandbox and production.
+Each App has two records that help you find a problem:
 
-Both endpoints work without starting the sandbox and remain readable for 30 days after an App is soft-deleted.
+- **App events** say what Judt did: changes of state, steps, and errors of the sandbox, the deployments, and the deletion of the App.
+- **App logs** say what your code did: requests, `console` output, exceptions, and build output, from the sandbox and from production.
 
-## Inspect platform state with App events
+You can read both without starting the sandbox, and for 30 days after you delete the App.
 
-Call `GET /api/apps/{id}/events` when a sandbox fails to start, a command or write action is blocked, or a deployment fails:
+## Read App events
+
+If a sandbox does not start, a write is blocked, or a deployment fails, call `GET /api/apps/{id}/events`:
 
 ```bash
 curl "https://api.judt.ai/api/apps/$APP_ID/events?kind=error,blocked&limit=20" \
   -H "Authorization: Bearer $JUDT_API_KEY"
 ```
 
-Each item in `results` is an `Event` (`evt_...`):
+Each item in `results` is an event:
 
 ```json
 {
@@ -27,34 +28,39 @@ Each item in `results` is an `Event` (`evt_...`):
   "category": "deployment",
   "kind": "error",
   "subject": "dep_4hN8vX2kPq6TmR1wLs9CdF3j",
+  "from_status": null,
+  "to_status": null,
+  "action": null,
   "code": "build_failed",
   "message": "npm run build exited with code 1",
   "detail": "src/index.ts(14,5): error TS2322: Type 'number' is not assignable to type 'string'.",
+  "failure_count": null,
+  "request_id": "REQUEST_ID",
   "created_at": "2026-10-15T20:40:00.000Z"
 }
 ```
 
 ### Filter App events
 
-You can pass comma-separated values to `category` and `kind`. `subject` returns events whose subject contains the text:
+`category` and `kind` accept more than one value, with commas between them. `subject` finds events whose subject contains the text.
 
 | Query parameter | Allowed values | Description |
 | --- | --- | --- |
-| `category` | `sandbox`, `deployment`, `deletion` | Which subsystem produced the event. |
-| `kind` | `transition`, `action`, `error`, `blocked`, `resolved` | Type of event. Filter by `kind=error,blocked` to find failures or stuck work. |
-| `subject` | `sandbox`, `deletion`, a deployment ID (`dep_...`), or a sandbox action ID (`act_...`) | Narrow events to one specific deployment or sandbox action. |
-| `sort` | `-created_at` (default), `created_at` | Order events newest-first or oldest-first. |
+| `category` | `sandbox`, `deployment`, `deletion`, `domain` | The part of the App that the event is about. |
+| `kind` | `transition`, `action`, `error`, `blocked`, `resolved` | The type of event. To find failures and blocked work, use `kind=error,blocked`. |
+| `subject` | `sandbox`, `deletion`, `domain`, a deployment ID (`dep_...`), or an action ID (`act_...`) | One deployment or one sandbox action. |
+| `sort` | `-created_at` (default), `created_at` | Newest first, or oldest first. |
 
-## Inspect code execution with App logs
+## Read App logs
 
-Call `GET /api/apps/{id}/logs` to see what your Worker code, the dev server, or the production runtime wrote to the logs:
+To see what your code, the dev server, and production wrote to the logs, call `GET /api/apps/{id}/logs`:
 
 ```bash
 curl "https://api.judt.ai/api/apps/$APP_ID/logs?environment=production&level=warn,error&limit=50" \
   -H "Authorization: Bearer $JUDT_API_KEY"
 ```
 
-Each item in `results` is a `Log`:
+Each item in `results` is a log entry:
 
 ```json
 {
@@ -83,48 +89,48 @@ Each item in `results` is a `Log`:
 
 | Query parameter | Values | Description |
 | --- | --- | --- |
-| `environment` | `development`, `production` | Filter to the sandbox dev server (`development`) or the published App (`production`). |
-| `source` | `request`, `app`, `dev_server`, `runtime`, `deployment`, `platform` | Component that emitted the log entry (comma-separated). |
-| `level` | `debug`, `info`, `warn`, `error` | Log severity (comma-separated, such as `level=warn,error`). |
-| `message` | String (`1` to `200` chars) | Case-insensitive substring match against `message`. |
-| `trace_id` | 32-char lowercase hex | Return every log entry (`request`, `console.*`, `exception`) emitted during a single HTTP request. |
-| `since`, `until` | ISO 8601 timestamp | Time window bounds. |
-| `sort` | `-created_at` (default), `created_at` | Order entries newest-first or oldest-first. |
+| `environment` | `development`, `production` | Entries from the sandbox (`development`) or from the published App (`production`). |
+| `source` | `request`, `app`, `dev_server`, `runtime`, `deployment`, `platform` | Where the entry comes from. You can send more than one value, with commas between them. |
+| `level` | `debug`, `info`, `warn`, `error` | The level of the entry. You can send more than one value, such as `level=warn,error`. |
+| `message` | `1` to `200` characters | Entries whose message contains this text. Uppercase and lowercase letters are the same. |
+| `trace_id` | 32 lowercase hexadecimal characters | All entries of one HTTP request. |
+| `since`, `until` | ISO 8601 time | Entries in this period. |
+| `sort` | `-created_at` (default), `created_at` | Newest first, or oldest first. |
 
-### Log sources and notable `event` names
+### Log sources and `event` names
 
-| `source` | What it records | Notable `event` values |
+| `source` | What it records | Useful `event` values |
 | --- | --- | --- |
-| `request` | Every incoming HTTP request handled by your Worker (`method`, `path`, `status`, `duration_ms` in `request`). | — |
-| `app` | Your Worker's `console.log`, `console.warn`, `console.error`, and uncaught exceptions. | `exception` (uncaught error in a handler) |
-| `dev_server` | Sandbox `celld dev` bundler and hot-reload output. | `dev.build_failed`, `dev.exited` |
-| `deployment` | Build and migration output during `POST /api/apps/{id}/deployments`. | `deployment.failed` |
-| `runtime` | Production instance lifecycle transitions. | `instance.transition` |
-| `platform` | Log pipeline notices. | `telemetry.capped` (the App logged more than its limit for each minute) |
+| `request` | Each HTTP request to your code. The `request` field has its method, path, status, and duration. The level is `error` for a `5xx` status and `warn` for a `4xx` status. | None |
+| `app` | The `console` output of your code, and exceptions that your code does not catch. | `exception` |
+| `dev_server` | Builds, reloads, and exits of the dev server in the sandbox. | `dev.build_failed`, `dev.exited` |
+| `deployment` | Build output and results of deployments. | `deployment.build`, `deployment.failed` |
+| `runtime` | Changes of state of the App in production. | `instance.transition` |
+| `platform` | Messages about the logs. | `telemetry.capped`: the App wrote more entries than its limit for each minute. |
 
-## Common troubleshooting scenarios
+## Common problems
 
 ### 1. An HTTP request to the App returns `500`
 
-1. Find the failing request in the logs:
+1. Find the request in the logs:
    ```bash
    curl "https://api.judt.ai/api/apps/$APP_ID/logs?environment=production&source=request,app&level=error" \
      -H "Authorization: Bearer $JUDT_API_KEY"
    ```
-2. Copy the `trace_id` from the failing log entry.
-3. Fetch every log line from that request in chronological order:
+2. Copy the `trace_id` from the log entry.
+3. Get all the log entries of that request, oldest first:
    ```bash
    curl "https://api.judt.ai/api/apps/$APP_ID/logs?trace_id=TRACE_ID&sort=created_at" \
      -H "Authorization: Bearer $JUDT_API_KEY"
    ```
-   Replace `TRACE_ID` with the 32-character hex `trace_id`.
+   Replace `TRACE_ID` with the value that you copied.
 
 ### 2. `POST /api/apps/{id}/preview` returns `422 preview_failed`
 
-The sandbox dev server (`celld dev`) could not bundle or start your entry module:
+The dev server could not build or start the App:
 
-1. Read `error.detail` in the `422` response body for the compiler output.
-2. You can also list the dev server's log entries. A failed build has `event` set to `dev.build_failed`:
+1. Read `error.detail` in the response. It has the build output.
+2. To see more, list the log entries of the dev server. A failed build has the `dev.build_failed` event:
    ```bash
    curl "https://api.judt.ai/api/apps/$APP_ID/logs?environment=development&source=dev_server" \
      -H "Authorization: Bearer $JUDT_API_KEY"
@@ -132,13 +138,13 @@ The sandbox dev server (`celld dev`) could not bundle or start your entry module
 
 ### 3. `POST /api/apps/{id}/deployments` fails
 
-1. Read the error in the response. For a deployment that started, inspect `error.code` and `error.message` on the `Deployment` object (`GET /api/apps/{id}/deployments/{deployment_id}`).
-2. Query the events for that deployment ID to see the exact build or migration output:
+1. Read `error.code` and `error.message` in the response. To read them again later, call `GET /api/apps/{id}/deployments/{deployment_id}`.
+2. List the events of that deployment:
    ```bash
    curl "https://api.judt.ai/api/apps/$APP_ID/events?subject=$DEPLOYMENT_ID" \
      -H "Authorization: Bearer $JUDT_API_KEY"
    ```
-3. Check the deployment logs:
+3. List the log entries of the deployments, which have the build output:
    ```bash
    curl "https://api.judt.ai/api/apps/$APP_ID/logs?source=deployment" \
      -H "Authorization: Bearer $JUDT_API_KEY"
@@ -146,10 +152,10 @@ The sandbox dev server (`celld dev`) could not bundle or start your entry module
 
 ### 4. A Secret change is not visible in the App
 
-- **In the sandbox**: The dev server of a running sandbox gets a changed Secret at once. Commands do not get Secrets, so read the Secret from the App's code on the dev server.
-- **In production**: Changes to Secrets take effect on the next deployment. Call `POST /api/apps/{id}/deployments` to publish a new deployment with the updated Secret values.
+- **In the sandbox**: The dev server gets a changed Secret immediately. Commands do not get Secrets, so test the Secret with a request to the App.
+- **In production**: A changed Secret takes effect at the next deployment. To publish it, call `POST /api/apps/{id}/deployments`.
 
 ## Next steps
 
-- Learn how deployments and rollbacks work in [Publish and unpublish an App](/manage/guides/publish).
-- Check API status codes and retry rules in [Errors](/api-reference/introduction#errors).
+- To publish or roll back an App, see [Publish and unpublish an App](/manage/guides/publish).
+- To see all API error codes, see [Errors](/api-reference/introduction#errors).

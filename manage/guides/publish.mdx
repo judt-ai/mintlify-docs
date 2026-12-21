@@ -1,33 +1,33 @@
 ---
 title: "Publish and unpublish an App"
 sidebarTitle: "Publish and unpublish"
-description: "Publish a commit to production, go back to an earlier commit, and take an App offline."
+description: "Publish the changes in a sandbox to production, roll back to an earlier commit, and take a published App offline without deleting its data."
 mode: "default"
 ---
 
-This guide shows how to publish changes from an App's sandbox to production, how to roll back production to an earlier commit, and how to take a published App offline.
+This guide shows how to publish changes from the sandbox, how to roll back to an earlier commit, and how to take a published App offline.
 
 <Note>
-  Publishing and unpublishing an App requires the `owner` or `admin` role in the organization.
+  To publish or unpublish an App, you need the `owner` or `admin` role in the organization.
 </Note>
 
 ## Publish new changes to production
 
-A deployment always publishes a commit. If the sandbox files changed since the last commit, the deployment commits them first.
+A deployment publishes a commit. If the files in the sandbox changed after the last commit, the deployment commits them first.
 
 <Steps>
-  <Step title="Verify your changes on the sandbox dev server">
-    Before you commit, start a preview to verify that the App bundles and runs cleanly:
+  <Step title="Test your changes on the dev server">
+    Create a preview to make sure that the App builds and runs:
 
     ```bash
     curl -X POST https://api.judt.ai/api/apps/$APP_ID/preview \
       -H "Authorization: Bearer $JUDT_API_KEY"
     ```
 
-    If the build fails, the API returns `422 preview_failed` with the compiler error in `error.detail`.
+    If the build fails, the API returns `422 preview_failed`, and `error.detail` has the build output.
   </Step>
   <Step title="Check what changed">
-    Inspect the modified and untracked files in `/app`:
+    List the changed and new files in `/app`:
 
     ```bash
     curl "https://api.judt.ai/api/apps/$APP_ID/git?mode=status" \
@@ -35,7 +35,7 @@ A deployment always publishes a commit. If the sandbox files changed since the l
     ```
   </Step>
   <Step title="Create a commit">
-    Commit the sandbox changes to Git and create a durable backup:
+    Commit the changes in the sandbox and save a durable backup:
 
     ```bash
     curl -X POST https://api.judt.ai/api/apps/$APP_ID/commits \
@@ -44,10 +44,10 @@ A deployment always publishes a commit. If the sandbox files changed since the l
       -d '{"message": "Add /api/orders endpoint"}'
     ```
 
-    This step lets you write your own commit message. If you skip it, the deployment commits any changes for you.
+    This step is optional. It lets you write the commit message. Without it, the deployment commits the changes for you.
   </Step>
   <Step title="Deploy the commit">
-    Publish the sandbox to production:
+    Publish the files in the sandbox to production:
 
     ```bash
     curl -X POST https://api.judt.ai/api/apps/$APP_ID/deployments \
@@ -57,7 +57,7 @@ A deployment always publishes a commit. If the sandbox files changed since the l
       -d '{}'
     ```
 
-    The request builds the App, applies any D1 migrations, publishes the bundle, and waits until the production runtime is serving:
+    The request builds the App, applies the D1 migrations, publishes the App, and waits until production serves the new version:
 
     ```json
     {
@@ -73,10 +73,10 @@ A deployment always publishes a commit. If the sandbox files changed since the l
 
 ## Roll back to an earlier commit
 
-Every commit in your App's history has a 40-character `commit_sha` and a `cmt_...` ID. You can redeploy any earlier commit directly to production.
+To roll back, deploy an earlier commit. You do not need to change the sandbox.
 
 <Steps>
-  <Step title="Find the commit to restore">
+  <Step title="Find the commit">
     List the App's commits:
 
     ```bash
@@ -84,10 +84,10 @@ Every commit in your App's history has a 40-character `commit_sha` and a `cmt_..
       -H "Authorization: Bearer $JUDT_API_KEY"
     ```
 
-    Find the target commit in `results` and copy its `id` (`cmt_...`).
+    Find the commit in `results`, and copy its `id` (`cmt_...`).
   </Step>
   <Step title="Deploy the earlier commit to production">
-    Pass the commit's `cmt_...` ID in the `commit_id` field of `POST /api/apps/{id}/deployments`:
+    Send the ID as `commit_id` to `POST /api/apps/{id}/deployments`:
 
     ```bash
     curl -X POST https://api.judt.ai/api/apps/$APP_ID/deployments \
@@ -98,10 +98,10 @@ Every commit in your App's history has a 40-character `commit_sha` and a `cmt_..
       }'
     ```
 
-    When the request returns with `status: "succeeded"`, production is serving that earlier commit.
+    When the response has `status: "succeeded"`, production serves the earlier commit.
   </Step>
-  <Step title="Optional: Reset the sandbox working tree">
-    Deploying an earlier commit changes production, but leaves the sandbox `/app` directory on its current commit. If you also want to reset `/app` in the sandbox to match that commit, call `POST /api/apps/{id}/restore` with the commit's `cmt_...` ID:
+  <Step title="Optional: Reset the sandbox">
+    The rollback changes production, but not the sandbox. To reset the files in the sandbox to the same commit, call `POST /api/apps/{id}/restore`:
 
     ```bash
     curl -X POST https://api.judt.ai/api/apps/$APP_ID/restore \
@@ -115,12 +115,12 @@ Every commit in your App's history has a 40-character `commit_sha` and a `cmt_..
 </Steps>
 
 <Warning>
-  Rolling back code does not reverse D1 database schema migrations that have already been applied. Write backward-compatible D1 migrations so earlier commits can still read the database if you roll back. See [D1](/build/storage/d1).
+  A rollback does not undo D1 migrations. Write each migration so that earlier commits can still use the database. See [Keep migrations additive](/build/storage/d1#keep-migrations-additive).
 </Warning>
 
 ## Take an App offline (unpublish)
 
-To stop serving an App in production without deleting the App, call `POST /api/apps/{id}/unpublish`:
+To take an App offline without deleting it, call `POST /api/apps/{id}/unpublish`:
 
 ```bash
 curl -X POST https://api.judt.ai/api/apps/$APP_ID/unpublish \
@@ -132,9 +132,9 @@ The API returns the updated App object with:
 - `production.status`: `"unpublished"`
 - `production.deployment_id`: `null`
 
-Requests to the App's URL no longer reach your Worker. Your source files, commits, Secrets, and D1 / KV / R2 / Durable Object data remain untouched. Call `POST /api/apps/{id}/deployments` whenever you are ready to put the App back online.
+Requests to the App's URL then do not reach your code. Your source files, commits, Secrets, and stored data do not change. To put the App online again, call `POST /api/apps/{id}/deployments`.
 
 ## Next steps
 
-- Understand the full build and migration pipeline in [Commits and deployments](/manage/concepts/deployments).
-- Diagnose failed builds or unhealthy deployments in [Troubleshoot an App](/manage/guides/troubleshoot).
+- To learn what each deployment does, see [Commits and deployments](/manage/concepts/deployments).
+- To find the cause of a failed deployment, see [Troubleshoot an App](/manage/guides/troubleshoot).

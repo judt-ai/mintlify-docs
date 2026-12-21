@@ -1,13 +1,13 @@
 ---
 title: "Apps"
-description: "What an App contains, how its address works, and the states of its sandbox and production."
+description: "What a Judt App contains, the fields of the App object, how templates and addresses work, what each production status means, and how to delete an App."
 ---
 
-An App is a full-stack web application. Each App has its own source repository, development sandbox, secrets, runtime storage (D1, Durable Objects, KV, R2), and production deployment. Apps contain within them all the infrastructure they need, except for secrets. 
+An App is a full-stack web application or site. Each App has its own source repository, development sandbox, Secrets, runtime storage (D1, Durable Objects, KV, and R2), and production deployment. 
 
 ## The App object
 
-When you create or read a App with `POST /api/apps` or `GET /api/apps/{id}`, the API returns an App object:
+When you create or read an App with `POST /api/apps` or `GET /api/apps/{id}`, the API returns an App object:
 
 ```json
 {
@@ -15,6 +15,9 @@ When you create or read a App with `POST /api/apps` or `GET /api/apps/{id}`, the
   "name": "Customer Portal",
   "slug": "customer-portal",
   "domain": null,
+  "domain_status": null,
+  "domain_records": [],
+  "domain_error": null,
   "url": "https://customer-portal.judt.dev",
   "template": {
     "id": "tpl_WzQZF7Dopv6HCwWjURBNbXsQ",
@@ -38,29 +41,31 @@ When you create or read a App with `POST /api/apps` or `GET /api/apps/{id}`, the
 
 | Field | Description |
 | --- | --- |
-| `id` | Unique identifier for the App (`app_...`). Use this ID in all `/api/apps/{id}` requests. |
-| `name` | Display name in the dashboard (`1` to `100` characters). |
-| `slug` | Subdomain under `.judt.dev` (`1` to `48` lowercase letters, digits, and hyphens). |
-| `domain` | Custom domain attached to the App, or `null` if none is configured. |
-| `url` | Primary public URL of the App: `https://<domain>` when `domain` is set, or `https://<slug>.judt.dev` otherwise. |
-| `template` | The starter template (`id` and `version`) used when the App was created. |
-| `sandbox_status` | Current state of the App's development sandbox (`stopped`, `starting`, `running`, `stopping`, or `failed`). |
-| `sandbox_error` | Details (`code`, `message`, `at`, `retry_at`) if the sandbox failed to start, or `null`. |
-| `production` | Production access settings and live runtime status. |
-| `deleted_at` | Timestamp when the App was deleted, or `null` if the App is active. |
+| `id` | The ID of the App (`app_...`). Use it in all `/api/apps/{id}` requests. |
+| `name` | The display name in the dashboard, `1` to `100` characters. |
+| `slug` | The subdomain under `.judt.dev`. See [Slug rules](#slug-rules). |
+| `domain`, `domain_status`, `domain_records`, `domain_error` | The custom domain of the App and its state. See [Custom domains](#custom-domains). |
+| `url` | The public URL of the App: `https://<slug>.judt.dev`, or the custom domain when `domain_status` is `active`. |
+| `template` | The template that the App was created from (`id` and `version`). |
+| `sandbox_status` | The state of the sandbox. See [Sandbox status values](/manage/concepts/sandbox#sandbox-status-values). |
+| `sandbox_error` | The last failure to start or stop the sandbox (`code`, `message`, `at`, `retry_at`), or `null`. |
+| `production` | Who can open the published App, and its state. See [Production status](#production-status). |
+| `deleted_at` | The time when the App was deleted, or `null`. |
+
+To create, change, or delete an App, you need the `owner` or `admin` role. Your plan sets the number of Apps that your organization can have. At the limit, `POST /api/apps` returns `403 app_limit_reached`. To see the limit, call `GET /api/usage`.
 
 ## Templates
 
-Every new App starts from a template. If you omit `template_id` when calling `POST /api/apps`, Judt uses the default Hello template.
+Each new App starts from a template. If you do not send a `template_id`, Judt uses the Hello template.
 
-To list available templates and their `id` values, call `GET /api/templates`:
+To list the templates and their `id` values, call `GET /api/templates`:
 
 ```bash
 curl https://api.judt.ai/api/templates \
   -H "Authorization: Bearer $JUDT_API_KEY"
 ```
 
-To start from a template, pass its `id` as `template_id` when you create the App:
+To start from a template, send its `id` as `template_id` when you create the App:
 
 ```bash
 curl -X POST https://api.judt.ai/api/apps \
@@ -73,33 +78,33 @@ curl -X POST https://api.judt.ai/api/apps \
   }'
 ```
 
-The template files are copied into `/app` the first time the sandbox starts.
+Judt copies the template files to `/app` when the sandbox starts for the first time.
 
 ## Slugs, custom domains, and URLs
 
-Every App has a `slug` that determines its `.judt.dev` address:
+The `slug` of an App sets its address:
 
 ```text
 https://<slug>.judt.dev
 ```
 
-If you do not pass a `slug` when you create an App, Judt generates a three-word slug such as `plucky-teal-tatooine`.
+If you do not send a `slug` when you create an App, Judt makes one, such as `plucky-teal-tatooine`.
 
 ### Slug rules
 
-A slug must meet these rules:
+A slug must obey these rules:
 
-- Contain `1` to `48` characters.
-- Use only lowercase ASCII letters (`a-z`), digits (`0-9`), and hyphens (`-`).
-- Start and end with a letter or a digit (`^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$`).
-- Be unique across all Apps on Judt, including soft-deleted Apps.
-- Not use a reserved name: `staging`, `preview`, `api`, `www`, or `local`.
+- It has `1` to `48` characters.
+- It has only lowercase letters (`a-z`), digits (`0-9`), and hyphens (`-`).
+- It starts and ends with a letter or a digit.
+- No other App on Judt uses it. A deleted App keeps its slug.
+- It is not a reserved name: `staging`, `preview`, `api`, `www`, `local`, or `cname`.
 
-If a slug is already taken or reserved, the API returns `409 slug_unavailable`.
+If another App has the slug, or the slug is reserved, the API returns `409 slug_unavailable`.
 
 ### Rename a slug
 
-You can change an App's `name` or `slug` with `PATCH /api/apps/{id}`:
+To change the `name` or the `slug` of an App, call `PATCH /api/apps/{id}`:
 
 ```bash
 curl -X PATCH https://api.judt.ai/api/apps/$APP_ID \
@@ -109,35 +114,35 @@ curl -X PATCH https://api.judt.ai/api/apps/$APP_ID \
 ```
 
 <Warning>
-  Changing `slug` moves the published App to the new `.judt.dev` address immediately. The old `.judt.dev` address stops serving the App and does not redirect to the new address.
+  A new `slug` moves the published App to the new address immediately. The old address stops serving the App, and does not redirect to the new address.
 </Warning>
 
-You cannot change `slug` or `production` while a deployment is in progress (`409 deployment_unsettled`).
+You cannot change `slug` or `production` while a deployment is in progress. The API returns `409 deployment_unsettled`.
 
 ### Custom domains
 
 <Warning>
-  This feature is not supported yet. We'll be adding support soon. 
+  Custom domains are not available yet. If you set `domain` with `PATCH /api/apps/{id}`, the API returns `501 custom_domains_disabled`.
 </Warning>
 
-When a custom domain is configured on an App, the `domain` field contains that hostname and `url` returns `https://<domain>`. The `https://<slug>.judt.dev` address continues to serve the App alongside the custom domain.
+Until custom domains are available, `domain`, `domain_status`, and `domain_error` are `null`, and `domain_records` is empty. Your App uses its `https://<slug>.judt.dev` address.
 
 ## Production status
 
-The `production.status` field reports the live state of the published App:
+The `production.status` field gives the state of the published App:
 
 | Status | Meaning |
 | --- | --- |
-| `unpublished` | No deployment is published, or the App was unpublished with `POST /api/apps/{id}/unpublish`. |
-| `starting` | The production runtime is starting up. |
-| `ready` | The published deployment is running and serving traffic. |
-| `idle` | The published deployment is asleep between requests. The next incoming HTTP request wakes it automatically. |
-| `stopped` | The production runtime is stopped. |
-| `unhealthy` | The production runtime failed a health check. |
-| `failed` | The production runtime failed to start (`production.error` gives the reason). |
-| `unknown` | The platform could not observe the current runtime status. |
+| `unpublished` | Nothing is published. You did not deploy the App yet, or you unpublished it. |
+| `starting` | The published version is starting. |
+| `ready` | The App serves requests. |
+| `idle` | The App is asleep between requests. The next request wakes it. |
+| `stopped` | The App does not serve requests until something changes. `production.error` says why. |
+| `unhealthy` | The App runs, but it is not healthy. `production.error` says why. |
+| `failed` | The App failed. `production.error` says why. |
+| `unknown` | The runtime did not report the state of the App recently. |
 
-The `production.deployment_id` field shows which deployment (`dep_...`) is currently serving in production.
+The `production.deployment_id` field gives the deployment (`dep_...`) that serves in production now. The `production.observed_at` field gives the time of the last report from the runtime, or `null` if there is no recent report.
 
 ## Delete an App and 30-day retention
 
@@ -148,22 +153,22 @@ curl -X DELETE https://api.judt.ai/api/apps/$APP_ID \
   -H "Authorization: Bearer $JUDT_API_KEY"
 ```
 
-Deleting an App does the following immediately:
+When you delete an App, Judt does the following:
 
-1. Sets `deleted_at` to the current timestamp.
-2. Unpublishes the production deployment so the App URL stops serving traffic.
-3. Stops and removes the development sandbox.
-4. Rejects any new writes, commands, previews, or deployments with `410 app_deleted`.
+1. Sets `deleted_at` to the current time.
+2. Unpublishes the App, so its URL stops serving it.
+3. Stops and removes the sandbox.
+4. Refuses new writes, commands, previews, and deployments with `410 app_deleted`.
 
-For **30 days** after deletion, you can still inspect the deleted App and its history:
+For **30 days** after you delete an App, you can read the App and its history:
 
-- `GET /api/apps?include_deleted=true` lists soft-deleted Apps alongside active Apps.
+- `GET /api/apps?include_deleted=true` lists deleted Apps with the other Apps.
 - `GET /api/apps/{id}`, `GET /api/apps/{id}/commits`, `GET /api/apps/{id}/deployments`, `GET /api/apps/{id}/events`, and `GET /api/apps/{id}/logs` continue to work.
 
 After 30 days, Judt permanently removes the App and its records.
 
 ## Next steps
 
-- Edit files and run commands in [Sandboxes](/manage/concepts/sandbox).
-- Publish a commit to production in [Commits and deployments](/manage/concepts/deployments).
-- Configure `public`, `password`, or `private` access in [Previews and access](/manage/concepts/previews).
+- To edit files and run commands, see [Sandbox](/manage/concepts/sandbox).
+- To publish a commit to production, see [Commits and deployments](/manage/concepts/deployments).
+- To set who can open the App, see [Previews and access](/manage/concepts/previews).

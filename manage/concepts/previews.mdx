@@ -1,57 +1,57 @@
 ---
 title: "Previews and access"
-description: "Share a running sandbox with a preview link, and control who can open an App."
+description: "Open the sandbox of an App with a preview link, set who can open the published App, and create visitor tokens for scripts and agents."
 ---
 
-Judt separates access to your development **sandbox** from access to your published **production** App:
+Access to the sandbox and access to the published App are separate:
 
-- **Sandbox previews** let you and your agents test uncommitted code on the sandbox dev server through a short-lived signed URL.
-- **Production visibility** (`public`, `password`, or `private`) controls who can open your published App at `https://<slug>.judt.dev` or its custom domain.
-- **Visitor tokens** let scripts, webhooks, and agents call a `password` or `private` production App without an interactive browser sign-in.
+- **Preview links** open the dev server in the sandbox, so that you can test changes before you publish them.
+- **Production visibility** sets who can open the published App: `public`, `password`, or `private`.
+- **Visitor tokens** let scripts and agents open a `password` or `private` App without a browser sign-in.
 
 ## Sandbox preview links
 
-A sandbox is always private to your organization. To open or test the sandbox's live dev server (`celld dev`), call `POST /api/apps/{id}/preview`:
+A sandbox is private. To open its dev server, create a preview link with `POST /api/apps/{id}/preview`. A person who has the link can open the sandbox until the link expires.
 
 ```bash
 curl -X POST https://api.judt.ai/api/apps/$APP_ID/preview \
   -H "Authorization: Bearer $JUDT_API_KEY"
 ```
 
-When you call `POST /api/apps/{id}/preview`, Judt does the following:
+For this request, Judt does the following:
 
-1. Starts the sandbox if it is stopped.
-2. Starts `celld dev` on port `3000` (if not already running) and waits for the bundler to build your entry module.
-3. Returns a signed preview URL that is valid for 5 minutes. The `expires_at` field says when the URL stops working:
+1. Starts the sandbox, if it is stopped.
+2. Starts the dev server, if it does not run, and waits until it builds your latest changes.
+3. Returns a signed URL that works for 5 minutes. The `expires_at` field gives the time when it stops:
 
 ```json
 {
-  "url": "https://PREVIEW_HOST/__judt/access#token=eyJhbGci...",
+  "url": "https://PREVIEW_HOST/__judt/access#token=TOKEN",
   "expires_at": "2026-10-15T20:35:00.000Z"
 }
 ```
 
-When you open `url` in a browser, the preview gateway reads the `#token=` fragment, sets a 5-minute session cookie on the preview subdomain, and serves your App from the sandbox dev server.
+When you open the `url` in a browser, Judt sets a cookie that works for 5 minutes, and then shows the App from the dev server. To continue after that, create another link.
 
 <Note>
-  If your code has a syntax or bundler error, `POST /api/apps/{id}/preview` returns `422 preview_failed` with the compiler error output in `error.detail`. See [Test on the dev server](/build/dev-server).
+  If the App does not build, the API returns `422 preview_failed`, and `error.detail` has the build output. The API returns this error until the App builds again. See [Test on the dev server](/build/dev-server).
 </Note>
 
 ## Production visibility
 
-You control who can open the published production App through the `production` object on `POST /api/apps` or `PATCH /api/apps/{id}`. Only organization `owner` and `admin` roles can change production visibility.
+To set who can open the published App, send the `production` object to `POST /api/apps` or `PATCH /api/apps/{id}`. You need the `owner` or `admin` role.
 
 | `visibility` | Who can open the published App |
 | --- | --- |
-| `public` (default) | Anyone on the internet with the App's URL. |
-| `password` | Visitors who enter the App's password (`8` to `128` characters), or members of the App's organization who sign in with Judt. |
+| `public` (default) | All people who have the URL. |
+| `password` | People who enter the App's password, and members of the App's organization who sign in with Judt. |
 | `private` | Only members of the App's organization who sign in with Judt. |
 
-Both `password` and `private` sign-ins grant a **60-minute** browser session on the App.
+A password or a sign-in opens the App in that browser for 60 minutes. If you remove a person from the organization, a browser session that is already open can continue for up to 60 minutes.
 
 ### Set password protection
 
-To require a password on a published App, send `visibility: "password"` and a `password` (`8` to `128` characters) to `PATCH /api/apps/{id}`:
+To set a password on a published App, send `visibility: "password"` and a `password` (`8` to `128` characters) to `PATCH /api/apps/{id}`:
 
 ```bash
 curl -X PATCH https://api.judt.ai/api/apps/$APP_ID \
@@ -65,13 +65,15 @@ curl -X PATCH https://api.judt.ai/api/apps/$APP_ID \
   }'
 ```
 
-The API never returns the password in responses; instead, `production.password_updated_at` records when the password was last set. Setting a new password immediately invalidates existing browser sessions that signed in with the old password.
+The API does not return the password. The `production.password_updated_at` field gives the time when you last set it.
 
-To change the password, pass a new `password`. If the App moves to another visibility, Judt deletes the password. To go back to `password` visibility, send a new password. If you do not, the API returns `400 password_required`. If you send a password with another visibility, the API returns `400 password_not_applicable`.
+- **To change the password**, send a new `password`. Browser sessions that used the old password stop working immediately.
+- **If you change to another visibility**, Judt deletes the password. To go back to `password`, send a new password. Without one, the API returns `400 password_required`.
+- **If you send a password with another visibility**, the API returns `400 password_not_applicable`.
 
 ### Restrict to organization members
 
-To restrict the published App to members of your organization, set `visibility` to `"private"`:
+To let only members of your organization open the published App, set `visibility` to `"private"`:
 
 ```bash
 curl -X PATCH https://api.judt.ai/api/apps/$APP_ID \
@@ -84,45 +86,45 @@ curl -X PATCH https://api.judt.ai/api/apps/$APP_ID \
   }'
 ```
 
-When a visitor opens the App URL in a browser, Judt redirects them to sign in and verifies that they belong to the App's organization.
+When a person opens the App in a browser, Judt asks them to sign in, and makes sure that they are a member of the App's organization.
 
-## Short-lived visitor tokens
+## Visitor tokens
 
-When a published App uses `password` or `private` visibility, automated callers—such as agents, curl scripts, or webhook tests—cannot complete an interactive browser sign-in. Any organization member (including `member` roles) can create a 5-minute visitor token for a published App by calling `POST /api/apps/{id}/visitor-tokens`:
+A script or an agent cannot sign in to a `password` or `private` App in a browser. Instead, it can use a visitor token, which works for 5 minutes. All members of the organization can create one with `POST /api/apps/{id}/visitor-tokens`:
 
 ```bash
 curl -X POST https://api.judt.ai/api/apps/$APP_ID/visitor-tokens \
   -H "Authorization: Bearer $JUDT_API_KEY"
 ```
 
-The API returns a short-lived token (`expires_at` is 5 minutes in the future):
+The API returns the token and the time when it expires:
 
 ```json
 {
-  "token": "eyJhbGciOiJFUzI1NiIs...",
+  "token": "VISITOR_TOKEN",
   "expires_at": "2026-10-15T20:35:00.000Z"
 }
 ```
 
-If the App is not currently published, `POST /api/apps/{id}/visitor-tokens` returns `409 app_unpublished`. A public App ignores the token.
+If the App is not published, the API returns `409 app_unpublished`. A `public` App ignores the token.
 
 ### Use a visitor token
 
-You can send the visitor token to the published App in two ways:
+Send the token to the published App in one of these ways:
 
-1. **`X-Judt-Access-Token` request header (recommended for scripts and agents)**:
+1. **In the `X-Judt-Access-Token` header.** We recommend this method for scripts and agents.
    ```bash
    curl https://customer-portal.judt.dev/api/items \
      -H "X-Judt-Access-Token: $VISITOR_TOKEN"
    ```
-   Using `X-Judt-Access-Token` authorizes the request at the Judt edge while leaving the `Authorization` header free for your App's own authentication logic.
-2. **`?access_token=` URL query parameter (for browsers)**:
+   Your App can then use the `Authorization` header for its own authentication.
+2. **In the `access_token` URL parameter.** Use this method for browsers.
    ```text
    https://customer-portal.judt.dev/?access_token=TOKEN
    ```
-   On a `GET` or `HEAD` request, the edge verifies the query parameter, sets a session cookie for the App, and redirects (`303 See Other`) to the clean URL without `access_token` in the address bar.
+   On a `GET` or `HEAD` request, Judt checks the token, sets a cookie, and redirects to the same URL without the token.
 
 ## Next steps
 
-- Learn how to test your code in the sandbox in [Test on the dev server](/build/dev-server).
-- Publish or unpublish an App in [Publish and unpublish an App](/manage/guides/publish).
+- To test your code in the sandbox, see [Test on the dev server](/build/dev-server).
+- To publish or unpublish an App, see [Publish and unpublish an App](/manage/guides/publish).

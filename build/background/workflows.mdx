@@ -1,8 +1,9 @@
 ---
 title: "Workflows"
-description: "Run a durable process that has steps, sleeps, and waits for events."
+description: "Run a durable process in a Judt App with Workflows. Write steps that are safe to replay, sleep for days, wait for events, and manage instances."
 ---
-A Workflow is a durable process made of steps. celld, the Judt runtime, saves the result of each step. When an instance continues after a sleep, a crash, or a deploy, finished steps return their saved results and don't run again. Steps can sleep for days and wait for external events. Use Workflows for onboarding, payments, approvals, and long imports.
+
+A Workflow is a durable process made of steps. celld, the Judt runtime, saves the result of each step. When an instance continues after a sleep, a crash, or a deploy, finished steps return their saved results and do not run again. Steps can sleep for days and wait for external events. Use Workflows for onboarding, payments, approvals, and long imports.
 
 ## Configure
 
@@ -81,11 +82,11 @@ To stop the retries of a step at once, throw a `NonRetryableError` from the step
 The `run` method starts again from the top each time an instance continues. Finished steps return their saved results, but code outside steps runs again on each replay. Follow these rules:
 
 - Put each side effect and each value that changes inside a `step.do` call. This includes network calls, writes, emails, `Date.now()`, `crypto.randomUUID()`, and `Math.random()`.
-- Use stable step names. Don't put times or random values in names. In a loop, put the item ID in the step name.
+- Use stable step names. Do not put times or random values in names. In a loop, put the item ID in the step name.
 - Make each step callback idempotent, because a callback can run more than one time. Send `${event.instanceId}:STEP_NAME` as an idempotency key to external services, where `STEP_NAME` is the name of the step.
-- Return results that are serializable and no larger than 1 MiB. A step can't return a `ReadableStream`. Keep large data in [R2](/build/storage/r2) and return the key.
+- Return results that are serializable and no larger than 1 MiB. A step cannot return a `ReadableStream`. Keep large data in [R2](/build/storage/r2) and return the key.
 - An `await` outside a step must finish within 60 seconds. For long waits, use `step.sleep` or `step.waitForEvent`.
-- celld doesn't roll back finished steps. Write each compensation, such as a refund, as its own step in a `try...catch` block.
+- celld does not roll back finished steps. Write each compensation, such as a refund, as its own step in a `try...catch` block.
 
 ## Manage instances
 
@@ -143,6 +144,6 @@ The following table lists the limits of Workflows:
 Keep the following celld behavior in mind when you port a Workflow from Cloudflare:
 
 - Deploy refuses the `schedules`, `limits`, and `script_name` keys.
-- A step can't return a `ReadableStream`.
-- There's no REST API or CLI for Workflow instances. To let people see instances, add an administrator route to your App that calls the `get` and `status` methods.
+- A step cannot return a `ReadableStream`.
+- There is no REST API or CLI for Workflow instances. To let people see instances, add an administrator route to your App that calls the `get` and `status` methods.
 - celld keeps finished instances for 30 days.

@@ -1,30 +1,31 @@
 ---
 title: "Test on the dev server"
 sidebarTitle: "Dev server"
-description: "Run and test an App in its sandbox before you publish it."
+description: "How the dev server in the sandbox builds and runs an App, and how to test changes, D1 migrations, Cron Triggers, and Secrets before you deploy."
 ---
+
 Each App's sandbox runs a dev server: `celld dev`, from celld, the Judt runtime, on port 3000. The dev server runs the same Worker code that production runs, with its own data. Use it to test each change before you deploy. 
 
 ## Before you begin
 
-To follow these steps, you need a way to run commands in the App's sandbox, such as the in-product agent, the API, or the MCP server. The sandbox starts when a request needs it.
+To follow these steps, you must be able to run commands in the App's sandbox, for example with the API, the MCP server, or the CLI. The sandbox starts when a request needs it.
 
-The platform starts the dev server when the sandbox starts. The first start runs `npm ci` and the build, so it can take some seconds.
+Judt starts the dev server when the sandbox starts. The first start runs `npm ci` and the build, so it can take some seconds.
 
-If the dev server stops, for example after a crash or a failed `npm ci` or `build` script, then nothing starts it again until the next preview request. Until then, `curl` to port 3000 gets "connection refused". If the start failed, then the preview request reports the failure and doesn't start the dev server again until a file changes.
+If the dev server stops, for example after a crash or a failed `npm ci` or `build` script, then nothing starts it again until the next preview request. Until then, `curl` to port 3000 gets "connection refused". If the start failed, then the preview request reports the failure and does not start the dev server again until a file changes.
 
-To send a preview request, use the in-product agent's `preview` tool, the MCP server's `create_preview` tool, or `POST /api/apps/{id}/preview`. For more information about sandboxes and preview URLs, see [Sandbox](/manage/concepts/sandbox).
+To send a preview request, use `POST /api/apps/{id}/preview`, the `create_preview` tool of the MCP server, or `judt apps preview`. For more information, see [Previews and access](/manage/concepts/previews).
 
 ## How the dev server starts
 
 When the dev server starts, it prepares the App the way that a deploy does, and then it serves the App. It does the following, in order:
 
-1. If the `package-lock.json` file differs from the one that the last install used, then it runs `npm ci`. Install scripts don't run.
+1. If the `package-lock.json` file differs from the one that the last install used, then it runs `npm ci`. Install scripts do not run.
 1. If the `package.json` file has a `build` script, then it runs the script one time.
 1. If the `package.json` file has a `dev` script, then it starts the script and keeps it running beside the dev server. Use the `dev` script for a watcher that rebuilds on change, such as `tsc --watch`.
 1. It starts `celld dev` on port 3000.
 
-The sandbox doesn't keep `node_modules` when it stops, so the dev server installs the dependencies again after the sandbox starts. A change to the `package.json` file takes effect the next time that the dev server starts. You don't need to restart anything yourself. For more information about the `build` and `dev` scripts, see [npm packages and builds](/build/npm-and-builds).
+The sandbox does not keep `node_modules` when it stops, so the dev server installs the dependencies again after the sandbox starts. A change to the `package.json` file takes effect the next time that the dev server starts. You do not need to restart anything yourself. For more information about the `build` and `dev` scripts, see [npm packages and builds](/build/npm-and-builds).
 
 ## Test a change
 
@@ -36,10 +37,10 @@ The sandbox doesn't keep `node_modules` when it stops, so the dev server install
     node --check index.js
     ```
 
-    If the App has a `build` script, run the build instead. `node --check` checks only the syntax. Node.js can't run Worker code, so a module that passes the check can still fail on the dev server.
+    If the App has a `build` script, run the build instead. `node --check` checks only the syntax. Node.js cannot run Worker code, so a module that passes the check can still fail on the dev server.
   </Step>
   <Step title="Send a preview request">
-    Send a preview request before you send other requests. It starts the dev server if it isn't running, and it waits for the rebuild that your change started. If the build or the start failed, it returns `422 preview_failed` with the build's output. Without this step, `curl` can get an answer from the previous build.
+    Send a preview request before you send other requests. It starts the dev server if it is not running, and it waits for the rebuild that your change started. If the build or the start failed, it returns `422 preview_failed` with the build's output. Without this step, `curl` can get an answer from the previous build.
   </Step>
   <Step title="Send a request">
     In the sandbox, request a route from the dev server:
@@ -68,21 +69,21 @@ If a build fails, then the previous build keeps serving, so a request can still 
 
 The dev server keeps its data in the `.celld/dev/` directory. The data stays after the dev server restarts. Dev data and production data are separate.
 
-Commands can't read the `.celld/dev/` directory. To read dev data, send a request to the App.
+Commands cannot read the `.celld/dev/` directory. To read dev data, send a request to the App.
 
 ## Generated dev server files
 
-The dev server runs from `.judt-dev.json`, a copy of the `wrangler.json` file that the platform keeps. For an App with D1, its `main` key names `.judt-dev.js`, which loads your entry module and applies the migrations. Don't edit or delete these files. If a dev server error names `.judt-dev.json`, then correct your `wrangler.json` file.
+The dev server runs from `.judt-dev.json`, a copy of the `wrangler.json` file that Judt makes. For an App with D1, its `main` key names `.judt-dev.js`, which loads your entry module and applies the migrations. Do not edit or delete these files. If a dev server error names `.judt-dev.json`, then correct your `wrangler.json` file.
 
 ## Test D1 migrations
 
-The dev server applies D1 migrations to the dev database, as a deploy does to production. Each time a build starts to serve, the dev server applies the pending files in the `migrations/` directory. A new file applies after the rebuild that it starts. Don't write code that applies migrations.
+The dev server applies D1 migrations to the dev database, as a deploy does to production. Each time a build starts to serve, the dev server applies the pending files in the `migrations/` directory. A new file applies after the rebuild that it starts. Do not write code that applies migrations.
 
-If a migration fails, then the preview request fails with `preview_failed` and the SQL error, and nothing from that file stays. Correct the file, and the next rebuild applies it. A file that the dev server applied doesn't apply again when you change it, so add a new file. For more information, see [D1](/build/storage/d1).
+If a migration fails, then the preview request fails with `preview_failed` and the SQL error, and nothing from that file stays. Correct the file, and the next rebuild applies it. A file that the dev server applied does not apply again when you change it, so add a new file. For more information, see [D1](/build/storage/d1).
 
 ## Test a Cron Trigger
 
-The dev server runs Cron Triggers on their schedule, and you can't start one manually. To test the job, put it in a function, and call the function from a temporary route. Remove the route after the test:
+The dev server runs Cron Triggers on their schedule, and you cannot start one manually. To test the job, put it in a function, and call the function from a temporary route. Remove the route after the test:
 
 ```js index.js
 // TEMPORARY

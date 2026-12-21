@@ -1,7 +1,8 @@
 ---
 title: "R2"
-description: "Store, upload, and serve files and blobs."
+description: "Store, upload, and serve files in a Judt App with R2. Stream uploads and downloads through the Worker, and share files with links that expire."
 ---
+
 R2 stores objects (files) by key, with HTTP metadata, custom metadata, range reads, and multipart uploads. Use it for uploads, images, exports, generated files, and backups. Files that ship with your code belong in [static assets](/build/static-assets) instead.
 
 celld, the Judt runtime, implements the Cloudflare R2 binding API. It has no presigned URLs, no public bucket URL, and no S3 endpoint, so your Worker handles every upload and download.
@@ -17,11 +18,11 @@ To add a bucket, declare it in the `wrangler.json` file:
 The configuration follows these rules:
 
 - The `binding` and `bucket_name` keys are required.
-- You don't provision the bucket. celld creates it on first use.
+- You do not provision the bucket. celld creates it on first use.
 - Deploy refuses every key other than `binding` and `bucket_name`, including `jurisdiction` and `preview_bucket_name`.
 
 <Warning>
-Don't change the `bucket_name` value after data exists. A different name opens an empty bucket, and the objects stay under the old name.
+Do not change the `bucket_name` value after data exists. A different name opens an empty bucket, and the objects stay under the old name.
 </Warning>
 
 ## All bytes go through the Worker
@@ -29,7 +30,7 @@ Don't change the `bucket_name` value after data exists. A different name opens a
 The Worker receives each upload and sends each download. This design has the following consequences:
 
 - Your Worker does all authorization. Before a download, confirm that the user owns the key.
-- You must stream all bodies. The isolate heap is 128 MB, so don't read a large file into memory with `await request.arrayBuffer()`.
+- You must stream all bodies. The isolate heap is 128 MB, so do not read a large file into memory with `await request.arrayBuffer()`.
 - For browser uploads, send the file as the raw request body, for example `fetch(url, { method: "PUT", body: file })`. The `request.formData()` method keeps the full file in memory.
 
 ## Upload a file
@@ -58,7 +59,7 @@ Follow these rules when you upload:
 - Pass `request.body` directly to the `put` method.
 - A streamed body has no known length. Check the size with the `content-length` header, or count the bytes in a `TransformStream`.
 - A streamed body of 8 MiB or more becomes a multipart upload automatically.
-- Generate keys on the server. Don't use a key from the client.
+- Generate keys on the server. Do not use a key from the client.
 - Set `httpMetadata.contentType` on each `put` call. To make the browser download the file instead of displaying it, also set `contentDisposition`, for example `'attachment; filename="report.csv"'`.
 
 ## Download a file
@@ -137,7 +138,7 @@ async function serveShareLink(env, token) {
 
 celld differs from Cloudflare R2 in the following ways:
 
-- Presigned URLs, public buckets, the S3 API, event notifications, the `ssecKey` option, and lifecycle rules aren't available.
+- Presigned URLs, public buckets, the S3 API, event notifications, the `ssecKey` option, and lifecycle rules are not available.
 - Deploy refuses the `jurisdiction` and `preview_bucket_name` keys.
 - A multipart upload must finish on the node and process that started it.
 - celld refuses a conditional `put` of a streamed body over 8 MiB.

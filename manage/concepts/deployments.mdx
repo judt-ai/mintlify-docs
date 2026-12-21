@@ -1,17 +1,17 @@
 ---
 title: "Commits and deployments"
-description: "Understanding lifecycle and code history"
+description: "How commits save the source of an App, what Judt does during a deployment, what each deployment status means, and how to take an App offline."
 ---
 
-In Judt, editing files in the sandbox never changes your live production App directly. To publish changes to production, you save a **commit** and then create a **deployment** from that commit.
+Changes in the sandbox do not change the published App. To publish changes, you save a **commit**, and then you create a **deployment** from that commit.
 
 ## Commits
 
-A commit is an immutable snapshot of your App's `/app` directory stored in Git and backed up inside of Judt. You can restore a commit later if needed.
+A commit is a snapshot of the source files in `/app`. Git stores it, and Judt keeps a backup. A commit does not change, and you can restore or deploy it later.
 
 ### Create a commit
 
-After you edit files or run commands in the sandbox, call `POST /api/apps/{id}/commits`:
+To save the files in the sandbox, call `POST /api/apps/{id}/commits`:
 
 ```bash
 curl -X POST https://api.judt.ai/api/apps/$APP_ID/commits \
@@ -20,7 +20,7 @@ curl -X POST https://api.judt.ai/api/apps/$APP_ID/commits \
   -d '{"message": "Add /health endpoint"}'
 ```
 
-The API stages all tracked and untracked files in `/app` (respecting `.gitignore`), creates a Git commit, saves a durable backup, and returns a `Commit` object:
+The API commits all changes in `/app`, except files that `.gitignore` ignores. Then it saves a durable backup and returns the commit:
 
 ```json
 {
@@ -35,18 +35,18 @@ The API stages all tracked and untracked files in `/app` (respecting `.gitignore
 
 | Identifier | Where to use it |
 | --- | --- |
-| `id` (`cmt_...`) | Pass as `commit_id` to `POST /api/apps/{id}/restore` to reset the sandbox working tree to this snapshot, or to `POST /api/apps/{id}/deployments` to deploy this commit to production. |
-| `commit_sha` (40-char hex) | Pass as the `commit_sha` filter to `GET /api/apps/{id}/commits` or `GET /api/apps/{id}/deployments` to find a commit or its deployments. |
+| `id` (`cmt_...`) | Send it as `commit_id` to `POST /api/apps/{id}/restore` to reset the sandbox to this commit, or to `POST /api/apps/{id}/deployments` to publish this commit. |
+| `commit_sha` (40 hexadecimal characters) | Send it as the `commit_sha` filter to `GET /api/apps/{id}/commits` or `GET /api/apps/{id}/deployments` to find a commit or its deployments. |
 
-To list existing commits without starting the sandbox, call `GET /api/apps/{id}/commits`.
+To list the commits, call `GET /api/apps/{id}/commits`. This request does not start the sandbox.
 
 ## Deployments
 
-A deployment builds a commit in a clean container, runs any D1 database migrations, injects your App's Secrets, and publishes the bundle to production.
+A deployment builds a commit, applies the D1 migrations, adds the App's Secrets, and publishes the result to production. To deploy or unpublish an App, you need the `owner` or `admin` role.
 
 ### Create a deployment
 
-Call `POST /api/apps/{id}/deployments`:
+To create a deployment, call `POST /api/apps/{id}/deployments`:
 
 ```bash
 curl -X POST https://api.judt.ai/api/apps/$APP_ID/deployments \
@@ -55,30 +55,30 @@ curl -X POST https://api.judt.ai/api/apps/$APP_ID/deployments \
   -d '{}'
 ```
 
-- **Deploy the sandbox**: Send `{}` to deploy the sandbox's files. If they changed since the last commit, Judt commits them first and then deploys that commit.
-- **Deploy a specific commit**: Send `{"commit_id": "cmt_..."}` to deploy that exact commit (for example, to roll back to an earlier version).
+- **To deploy the sandbox**, send `{}`. If the files changed after the last commit, Judt commits them first, and then deploys that commit.
+- **To deploy one commit**, send `{"commit_id": "cmt_..."}`. For example, deploy an earlier commit to roll back.
 
 <Note>
   To write your own commit message, call `POST /api/apps/{id}/commits` before you deploy.
 </Note>
 
-Only one deployment can run at a time for an App. If another deployment is still running, the API returns `409 deployment_unsettled`.
+An App can have only one deployment in progress. If another deployment is in progress, the API returns `409 deployment_unsettled`.
 
 ### What happens during a deployment
 
-When you create a deployment, Judt executes these steps in order:
+Judt does these steps in order:
 
-1. **Export the commit**: Reads the commit snapshot from Git and verifies source limits (up to `2,048` files and folders, `32 MiB` total uncompressed size, and `1 MiB` per file).
-2. **Validate `wrangler.json`**: Checks the App configuration and storage bindings. See [The App contract](/build/app-contract) and [Configure wrangler.json](/build/wrangler-json).
-3. **Run `before` migrations**: If the App has existing D1 databases with pending schema migrations, applies them before the new code goes live.
-4. **Install dependencies and build**: If `package.json` declares dependencies, requires a `package-lock.json` file (`422 lockfile_missing`) and runs `npm ci --ignore-scripts`. Then runs `npm run build` (when a `build` script is defined) inside an isolated build container. Secrets are not exposed during the build step. See [npm packages and builds](/build/npm-and-builds).
-5. **Inject Secrets and publish**: Injects the App's current Secrets into the deployed `vars` configuration and publishes the bundle to the production runtime.
-6. **Verify activation**: Probes the production runtime to confirm the new deployment starts cleanly.
-7. **Run `after` migrations**: Applies initial D1 migrations for any newly created D1 databases.
+1. **Check the source.** Judt reads the commit and checks the source limits: `4 MiB` for one file, and `64 MiB` and `8,192` files in total. See [Source limits](/build/app-contract#source-limits).
+2. **Check the configuration.** In a separate build sandbox, Judt checks the `wrangler.json` file. See [Configure wrangler.json](/build/wrangler-json).
+3. **Install and build.** If the `package.json` file has dependencies, Judt runs `npm ci` without install scripts. This step needs a `package-lock.json` file. If there is a `build` script, Judt then runs `npm run build`. The build does not get Secrets. See [npm packages and builds](/build/npm-and-builds).
+4. **Apply `before` migrations.** Judt applies the pending D1 migrations of each database that the live version uses. If a migration fails, Judt publishes nothing, and the live version continues to serve.
+5. **Publish.** Judt adds the App's Secrets to `vars` and publishes the version.
+6. **Wait for production.** Judt waits until production serves the new version.
+7. **Apply `after` migrations.** Judt applies the D1 migrations of each database that the live version did not use before. See [How Judt applies migrations at deploy](/build/storage/d1#how-judt-applies-migrations-at-deploy).
 
 ### The Deployment object
 
-`POST /api/apps/{id}/deployments` waits for the pipeline to finish (up to 540 seconds) and returns the `Deployment` object:
+`POST /api/apps/{id}/deployments` waits for up to 540 seconds for the deployment to finish, and then returns it. If the deployment takes longer, the API returns `504`. Send the request again with the same `Idempotency-Key` to continue to wait.
 
 ```json
 {
@@ -99,23 +99,25 @@ When you create a deployment, Judt executes these steps in order:
 }
 ```
 
+The `migrations` field is `null` until Judt checks the source.
+
 ### Deployment status
 
-The `status` field says where the deployment is:
+The `status` field gives the state of the deployment:
 
 | Status | Meaning |
 | --- | --- |
-| `publishing` | The version is being built and published, after any database migrations that must run first. |
+| `publishing` | Judt builds and publishes the version. |
 | `starting` | Production points to this version, and it is starting. |
 | `succeeded` | The version started serving. |
 | `failed` | The version was not published, or it did not start serving. `error` says why. |
 | `disabled` | The App was deleted while the version was publishing, so the version never served. |
 
 <Note>
-  A deployment stays `succeeded` after a newer deployment replaces it or the App is unpublished. To check which deployment is serving right now, inspect `production.deployment_id` on `GET /api/apps/{id}`.
+  A deployment stays `succeeded` after a newer deployment replaces it, or after you unpublish the App. To find the deployment that serves now, read `production.deployment_id` in `GET /api/apps/{id}`.
 </Note>
 
-If a deployment fails during build, migration, publication, or activation, `error.code` and `error.message` explain why, and the previous production deployment continues serving if the failure happened before publication.
+If a deployment fails, `error.code` and `error.message` say why. If it fails before Judt publishes the version, the previous version continues to serve.
 
 ## Unpublish an App
 
@@ -126,9 +128,9 @@ curl -X POST https://api.judt.ai/api/apps/$APP_ID/unpublish \
   -H "Authorization: Bearer $JUDT_API_KEY"
 ```
 
-Unpublishing stops the production runtime and sets `production.status` to `"unpublished"` and `production.deployment_id` to `null`. The App's source code, commits, Secrets, and runtime storage remain intact. Call `POST /api/apps/{id}/deployments` at any time to publish the App again.
+The App's URL then stops serving the App. `production.status` becomes `"unpublished"`, and `production.deployment_id` becomes `null`. The source, commits, Secrets, and stored data do not change. To publish the App again, call `POST /api/apps/{id}/deployments`.
 
 ## Next steps
 
-- Follow step-by-step procedures to publish, roll back, and unpublish in [Publish and unpublish an App](/manage/guides/publish).
-- Learn how D1 migrations and storage bindings behave across deployments in [The App contract](/build/app-contract).
+- To publish, roll back, or unpublish step by step, see [Publish and unpublish an App](/manage/guides/publish).
+- To write D1 migrations, see [D1](/build/storage/d1).

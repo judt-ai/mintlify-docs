@@ -1,19 +1,41 @@
 ---
 title: "Judt Apps"
 sidebarTitle: "Introduction"
-description: "Create and publish full-stack web apps with the Judt API, the MCP server, or the in-product agent."
+description: "Create, test, and publish full-stack web Apps on Judt with the API, the MCP server, the CLI, or the Judt agent, without infrastructure to manage."
 ---
 
-Judt is a platform where you and your agents create, test, and publish full-stack web Apps without managing infrastructure. Each App has a development sandbox, a Git repository, a build and deployment pipeline, and an isolated production runtime.
+Judt is a platform where you and your agents create, test, and publish full-stack web Apps. You do not manage infrastructure. Each App has a development sandbox, a Git repository, a build and deployment pipeline, and an isolated production runtime.
 
-Documentation is split into two main sections:
+This documentation has three tabs:
 
-1. **Managing Apps:** Everything related to creating, editing, and deploying Apps. Think the infra around it. 
-2. **Building Apps:** Direct features of the Workers style environment (Javascript runtime, Durable Objects, D1 SQLite, etc..).
+- **Manage Apps**: how to create, edit, deploy, and control access to Apps.
+- **Build Apps**: how to write the code in an App, with storage, background work, and static assets.
+- **API Reference**: each endpoint of the Judt API.
 
-## Building Apps:
+## How you manage Apps
 
-Every Judt App runs on [celld](https://github.com/denoland/celld), a Workers-compatible JavaScript and TypeScript runtime. An App can configure its own resources in `wrangler.json`:
+You can manage Apps in the [Judt dashboard](https://judt.ai/apps) or through one of these interfaces. All of them use the same permissions, validation rules, and state.
+
+| Interface | When to use it |
+| --- | --- |
+| [REST API](/api-reference/introduction) | Call `https://api.judt.ai` from scripts, CI jobs, or agents that have a shell and `curl`. |
+| [MCP server](/connect-to-mcp) | Connect an MCP client to `https://api.judt.ai/mcp`. Examples are Claude Code, Cursor, VS Code, Codex, claude.ai, and ChatGPT. |
+| [CLI](/manage/guides/cli) | Run `judt` from a shell, a CI job, or an agent that has no MCP client. |
+| [Judt agent](/platform-integrations#build-a-workflow-around-the-judt-agent) | Chat with the in-product agent in the dashboard, or start agent sessions through the API. |
+
+## How an App works
+
+An App goes from source code to production in five steps:
+
+1. **Create the App.** Start from a template. Judt gives the App a unique slug and a production URL, `https://<slug>.judt.dev`. See [Apps](/manage/concepts/apps).
+2. **Edit and test in the sandbox.** Each App has a Linux sandbox with an `/app` working directory, a Git repository, a command runner, and a dev server. The sandbox starts when a request needs it, and stops when it is idle. See [Sandbox](/manage/concepts/sandbox).
+3. **Set Secrets.** Keep API keys and other credentials out of your source files. Judt gives Secrets to the dev server and to production as properties of `env`. See [Secrets](/manage/secrets).
+4. **Commit and publish.** Save the sandbox changes as a Git commit, and then deploy that commit to production. See [Commits and deployments](/manage/concepts/deployments).
+5. **Control access and monitor.** Share preview links to the sandbox, set who can open the published App, and read its events and logs. See [Previews and access](/manage/concepts/previews) and [Troubleshoot an App](/manage/guides/troubleshoot).
+
+## What an App can use
+
+Each App runs on [celld](https://github.com/denoland/celld), the Judt runtime. celld runs JavaScript in the style of Cloudflare Workers. An App declares the resources that it uses in its `wrangler.json` file:
 
 - [D1 SQLite databases](/build/storage/d1) with schema migrations
 - [Durable Objects](/build/storage/durable-objects) and [Durable Object facets](/build/advanced/facets)
@@ -22,43 +44,22 @@ Every Judt App runs on [celld](https://github.com/denoland/celld), a Workers-com
 - [Queues](/build/background/queues), [Cron Triggers](/build/background/cron-triggers), and [Workflows](/build/background/workflows)
 - [Static assets](/build/static-assets) and [Dynamic Workers](/build/advanced/dynamic-workers)
 
-## Manage Apps
-
-You can manage Apps through four interfaces or in the [Judt dashboard](https://judt.ai/apps). All four interfaces share the same permissions, validation rules, and state.
-
-| Interface | When to use it |
-| --- | --- |
-| [REST API](/api-reference/introduction) | Call `https://api.judt.ai` from scripts, CI jobs, or agents that have a shell and `curl`. |
-| [MCP server](/connect-to-mcp) | Connect an MCP client such as Claude Code, Cursor, VS Code, Codex, claude.ai, or ChatGPT to `https://api.judt.ai/mcp`. |
-| [In-product agent](/platform-integrations#build-a-workflow-around-the-judt-agent) | Chat with the Judt agent in the dashboard, or start agent sessions and turns through the API. |
-| [CLI](/manage/guides/cli) | Install the CLI with `curl -fsSL https://judt.ai/install \| sh`, and then run `judt` from a shell, a CI job, or an agent that has no MCP client. |
-
-## How an App works
-
-An App moves from source code to production in five steps:
-
-1. **Create the App.** Start from a template. Judt gives the App a unique slug and a production URL at `https://<slug>.judt.dev`. See [Apps and addresses](/manage/concepts/apps).
-2. **Edit and test in the sandbox.** Each App has a Linux sandbox with a `/app` working directory, Git repository, shell command runner, and live dev server. The sandbox starts automatically when a request needs it and stops when idle. See [Sandboxes](/manage/concepts/sandbox).
-3. **Set Secrets.** Store API keys and credentials outside your source files. Judt gives Secrets to the sandbox dev server and to production deployments as properties on `env`. See [Secrets](/manage/secrets).
-4. **Commit and publish.** Save your sandbox changes as a Git commit with a durable backup, and then deploy that commit to production. See [Commits and deployments](/manage/concepts/deployments).
-5. **Control access and monitor.** Share preview links to the sandbox, set production visibility (`public`, `password`, or `private`), and inspect platform events and runtime logs. See [Previews and access](/manage/concepts/previews) and [Troubleshoot an App](/manage/guides/troubleshoot)
-
 ## Get started
 
 <CardGroup cols={2}>
   <Card title="Quickstart" icon="bolt" href="/manage/quickstart">
-    Create an API key, create an App, change a file, and publish it from your terminal.
+    Create an API key, create an App, change a file, and publish the App from your terminal.
   </Card>
 
   <Card title="Authentication" icon="key" href="/manage/authentication">
-    Authenticate requests with an API key or an OAuth access token.
+    Send an API key or an OAuth access token with each request.
   </Card>
 
   <Card title="Give an agent access" icon="robot" href="/manage/guides/agent-access">
-    Connect an external agent with an App token or OAuth sign-in.
+    Connect an external agent with an App token or an OAuth sign-in.
   </Card>
 
   <Card title="Build Apps" icon="code" href="/build/introduction">
-    Learn how to write Worker handlers, configure bindings in `wrangler.json`, and use storage.
+    Write Worker handlers, configure bindings in `wrangler.json`, and use storage.
   </Card>
 </CardGroup>

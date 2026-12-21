@@ -1,45 +1,47 @@
 ---
 title: "Platform integrations"
-description: "Connect your product or agent to Judt through MCP or the API. Choose an editing workflow, scope access to each user's App, and handle progress and retries."
+description: "Connect your product or agent to Judt through MCP or the API. Limit access to the App of each user, edit files, or give the work to the Judt agent."
 ---
 
-Judt is built to be integrated into products, agents and platforms. We have two paths to an integration:
+You can build Judt into your own product, agent, or platform. There are two ways to do this:
 
-- Direct agent integration via MCP.
-- API integration for workflows you control.
+- **MCP**: your agent gets the Judt tools and edits the App itself.
+- **API**: your backend calls Judt. It can edit the files of the App, or give the work to the Judt agent.
 
-Each path has different implications based on your use case. With MCP, your agent edits the App's files itself. With the API, your product can edit the files the same way, or give the work to the Judt agent.
+## Connect your agent through MCP
 
-## Direct MCP agent integration
-
-This plugs Judt directly into your agent's tools. Many agent frameworks and model provider APIs support a remote MCP server:
+Many agent frameworks and model provider APIs can use a remote MCP server:
 
 - [OpenAI remote MCP servers](https://developers.openai.com/api/docs/guides/tools-connectors-mcp)
 - [Anthropic remote MCP servers](https://platform.claude.com/docs/en/agents-and-tools/remote-mcp-servers)
 - [LangChain and LangGraph MCP](https://docs.langchain.com/oss/python/langchain/mcp)
 - [Mastra MCP](https://mastra.ai/docs/connections/mcp)
 
-Judt's remote server URL is `https://api.judt.ai/mcp`. It uses Streamable HTTP. Pass a Judt API key in the `Authorization: Bearer TOKEN` header through your framework's authentication settings. For client configuration examples, see [Connect to MCP](/connect-to-mcp).
+The URL of the Judt server is `https://api.judt.ai/mcp`. It uses Streamable HTTP. Set the `Authorization: Bearer TOKEN` header in the authentication settings of your framework. For examples, see [Connect to MCP](/connect-to-mcp).
 
 ### Choose which tools your agent gets
 
-We recommend limiting the tools from the MCP server to the ones your agent needs. An agent that edits an App uses tools such as `list_files`, `read_file`, `edit_file`, `write_file`, `run_command`, `create_preview`, and `create_commit`.
+We recommend that you give your agent only the tools that it needs. An agent that edits an App uses tools such as `list_files`, `read_file`, `edit_file`, `write_file`, `run_command`, `create_preview`, and `create_commit`.
 
-Decide separately whether the agent can publish with `deploy`, or whether your backend handles that after a user approves the result. If your backend publishes, leave out `deploy` and say so in your agent's system prompt.
+Also decide who publishes. The agent can publish with `deploy`, or your backend can publish after a user approves the result. If your backend publishes, do not give the agent the `deploy` tool, and say so in its system prompt.
 
-Apply the tool selection in your framework or model provider's MCP configuration. This controls which tools the model gets. The token's App scope and your organization role still determine what Judt allows.
+Select the tools in the MCP configuration of your framework or model provider. This selection does not change the permissions of the token. The token still has its App scope and your organization role.
 
 <Info>
-  We're considering allowing you to define your own MCP config, so you can set exactly which tools Judt exposes. If this is interesting, [let us know](https://judt.ai/contact).
+  We are thinking about a setting for the tools that the Judt server gives to each client. If you want this, [tell us](https://judt.ai/contact).
 </Info>
 
 ### Authenticate to a single App
 
-If your agent is being used by an end user, scope its token to a single App. Create the App through your backend first, then call `POST /api/tokens` with an organization-wide API key to generate access for that App.
+If your customers use your agent, give the agent a token that reaches only the App of that customer:
 
-Your backend needs to check which App belongs to the user before it creates the token. Keep the organization-wide key on your backend, and pass only the App-scoped token to the agent.
+1. Your backend creates the App with an organization-wide API key.
+2. Your backend makes sure that the App belongs to the customer.
+3. Your backend creates an App token with `POST /api/tokens`, and gives only that token to the agent.
 
-For example, set `JUDT_API_KEY` to your organization-wide API key and `APP_ID` to the user's App ID. Generate a request ID once for this token request:
+Keep the organization-wide key on your backend.
+
+In this example, `JUDT_API_KEY` is your organization-wide API key, and `APP_ID` is the ID of the customer's App. Make one request ID for each token:
 
 ```bash
 export TOKEN_REQUEST_ID="$(uuidgen)"
@@ -51,53 +53,78 @@ curl -X POST https://api.judt.ai/api/tokens \
   -d "{\"name\": \"Customer agent\", \"app_id\": \"$APP_ID\", \"expires_in\": 3600}"
 ```
 
-Use the response's `token` value as the bearer token for MCP or API requests. The response also includes `expires_at`.
+Use the `token` value from the response as the bearer token for MCP or API requests. The response also has an `expires_at` time.
 
-- `expires_in` is in seconds, from 60 to 86400. The default is 3600, or one hour.
-- The new token never outlives the token that created it.
-- The token can reach only the selected App. It cannot create Apps or more tokens.
-- App scope limits which App the token reaches. It does not add per-tool permissions or reduce the issuing user's organization role.
+- `expires_in` is in seconds, from `60` to `86400`. The default is `3600`, which is one hour.
+- The token does not work longer than the key that created it.
+- The token reaches only the selected App. It cannot create Apps or tokens.
+- The token has the organization role of the person whose key created it.
 
-An OAuth access token or an App-scoped token cannot create these tokens. Use an organization-wide API key for this backend request.
+Only an organization-wide API key can create an App token. An OAuth access token or an App token cannot.
 
-If the token response is lost, retry with the same request ID and body. Judt returns the same token record with a new token value, and the earlier value stops working. You can revoke the token before it expires in the [API keys dashboard](https://judt.ai/api-keys).
+If you lose the response, send the request again with the same request ID and body. Judt returns the same token record with a new value, and the earlier value stops working. To stop a token before it expires, revoke it on the [API keys](https://judt.ai/api-keys) page.
 
 <Note>
   A visitor token from `POST /api/apps/{id}/visitor-tokens` opens the published App. It does not give an agent access to the Judt API or MCP server.
 </Note>
 
-## API integration
+## Call the API from your backend
 
-This path gives the most flexibility, because you can build your own specific workflows and limitations. Your backend calls Judt and decides which actions your product exposes. You can use this for a custom editor, a chat interface backed by our agent, or a publish button that runs only after a user approves a change.
+With the API, your backend decides what your product can do. For example, you can build an editor, a chat that uses the Judt agent, or a publish button that works only after a user approves a change.
 
-The base URL is `https://api.judt.ai`. Authenticate requests with `Authorization: Bearer TOKEN`. Use an App-scoped token when the request belongs to one user's App, following the same token flow above.
+The base URL is `https://api.judt.ai`. Send `Authorization: Bearer TOKEN` with each request. For a request that is about the App of one customer, use an [App token](#authenticate-to-a-single-app).
 
-See the [API reference](/api-reference/introduction) for endpoint details, or use the [OpenAPI specification](https://api.judt.ai/api/openapi.json) to generate a client.
+For each endpoint, see the [API reference](/api-reference/introduction). To generate a client, use the [OpenAPI specification](https://api.judt.ai/api/openapi.json).
 
 ### Build a workflow around file edits
 
-When your agent or editor manages the source, your backend coordinates the work:
+Use this workflow if your own agent or editor changes the source:
 
-1. Create the App with `POST /api/apps`, or use the user's existing App.
+1. Create the App with `POST /api/apps`, or use an App that exists.
 2. Read its files with `GET /api/apps/{id}/files` and `GET /api/apps/{id}/files/{path}`.
-3. Write changes with `PUT /api/apps/{id}/files/{path}`. Send the file's ETag in `If-Match` when replacing a version you read earlier.
+3. Write changes with `PUT /api/apps/{id}/files/{path}`. To replace a file only if it did not change, send its ETag in `If-Match`.
 4. Run tests with `POST /api/apps/{id}/commands`, and get a preview with `POST /api/apps/{id}/preview`.
 5. Commit the source with `POST /api/apps/{id}/commits`.
-6. When the user is ready to publish, call `POST /api/apps/{id}/deployments`.
+6. When the user approves, publish with `POST /api/apps/{id}/deployments`.
 
-A commit records the source you can deploy. A preview shows the sandbox's current code. Keep those separate in your product so the user knows whether they're reviewing a draft or the published App.
+A preview shows the code in the sandbox, and not the published App. Make this difference clear in your product.
 
 ### Build a workflow around the Judt agent
 
-If you want our agent to handle the code, your backend manages sessions and messages:
+Use this workflow if you want the Judt agent to write the code. A session is a conversation about one App, and each message starts a turn. Send these requests with an API key or an App token:
 
-1. Create a session with `POST /api/apps/{id}/sessions`. Include `message` to start its first turn immediately.
-2. Send follow-up messages with `POST /api/apps/{id}/sessions/{session_id}/turns`.
-3. Follow progress through `GET /api/apps/{id}/sessions/{session_id}/events`. Use JSON polling, or send `Accept: text/event-stream` to stream events.
-4. Read the turn with `GET /api/apps/{id}/sessions/{session_id}/turns/{turn_id}` to check its status and any `input_request`.
+1. Create a session with `POST /api/apps/{id}/sessions`. To start the first turn at once, send a `message`.
+2. Send more messages with `POST /api/apps/{id}/sessions/{session_id}/turns`. The API returns before the agent finishes.
+3. Follow the progress with `GET /api/apps/{id}/sessions/{session_id}/events`. Poll for JSON, or send `Accept: text/event-stream` to stream the events.
+4. Read the state of a turn with `GET /api/apps/{id}/sessions/{session_id}/turns/{turn_id}`.
 
-Sending a message returns before the agent finishes. If a turn is `waiting`, surface its input request to the user. For requested Secrets, set them through your backend with `PUT /api/apps/{id}/secrets/{name}`. The turn resumes after all requested Secrets are set.
+#### Follow the event stream
 
-An App runs one agent at a time. Starting work in another session while one is active returns `409 agent_busy`, so keep track of the active session for each App.
+The stream closes after a maximum of 10 minutes. To continue, connect again and send the ID of the last event in the `Last-Event-ID` header.
+
+#### Message or stop a running turn
+
+- **To give the agent more information while it works**, call `POST /api/apps/{id}/sessions/{session_id}/turns/{turn_id}/messages`. The agent reads the message at its next step. If the turn does not run, the API returns `409 turn_not_running`.
+- **To start another turn after this one**, send a message to `/turns`. A session can have up to five turns in its queue.
+- **To stop a turn**, call `POST /api/apps/{id}/sessions/{session_id}/turns/{turn_id}/cancel`.
+
+#### Answer a request for Secrets
+
+If a turn is `waiting`, its `input_request` says which Secrets the agent needs. Show the request to the user, and set each Secret with `PUT /api/apps/{id}/secrets/{name}`. When all of them are set, the turn continues.
+
+To continue without the Secrets, call `POST /api/apps/{id}/sessions/{session_id}/turns/{turn_id}/decline`. If nobody answers in 24 hours, the turn fails.
+
+#### Select a model
+
+By default, Judt selects a model for each turn (`auto`). To use one model, send its ID as `model`. To list the models, call `GET /api/models`.
+
+#### Limits
+
+| Limit | Error |
+| --- | --- |
+| An App runs one agent at a time. Another session of the App has an active turn. | `409 agent_busy` |
+| The session has five turns in its queue. | `409 queue_full` |
+| The organization has too many running turns. | `429 agent_limit` |
+| The plan does not include the Judt agent. | `403 agent_unavailable` |
 
 Judt runs the model for each turn. For costs, see [pricing](https://judt.ai/pricing).

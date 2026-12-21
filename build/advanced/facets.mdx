@@ -1,8 +1,9 @@
 ---
 title: "Durable Object facets"
 sidebarTitle: "Facets"
-description: "Give each tenant or plugin a private database inside a Durable Object."
+description: "Use Durable Object facets in a Judt App to give each tenant or plugin a private SQLite database inside a Durable Object that controls all access."
 ---
+
 A facet is a child object inside a Durable Object, with its own SQLite database. The parent object, called the supervisor, starts the facet, and all calls to the facet go through the supervisor. The facet runs on the same node as the supervisor. Use facets to give each plugin or each sub-tenant a private database.
 
 If the children must scale across nodes, or if your Worker must call them directly, use separate Durable Objects instead. For more information, see [Durable Objects](/build/storage/durable-objects).
@@ -41,14 +42,14 @@ Replace the following:
 
 The name selects the database. The same name always opens the same data, even with a different class or `id`. A name has a maximum of 256 bytes.
 
-The callback runs only if the facet isn't running. It returns an object with a `class` field and an optional `id` field. The class comes from one of the following sources:
+The callback runs only if the facet is not running. It returns an object with a `class` field and an optional `id` field. The class comes from one of the following sources:
 
 - Loaded code: `worker.getDurableObjectClass("NAME")`.
 - An exported class of your App with no migration: `this.ctx.exports.CLASS_NAME`. To pass startup data, call `this.ctx.exports.CLASS_NAME({ props })`. The facet reads the data from `this.ctx.props`.
 
-A class that appears in `new_sqlite_classes` can't be a facet class.
+A class that appears in `new_sqlite_classes` cannot be a facet class.
 
-You can't `await` the stub itself, and you can't chain calls. Call one method at a time.
+You cannot `await` the stub itself, and you cannot chain calls. Call one method at a time.
 
 ## Stop or delete a facet
 
@@ -99,12 +100,12 @@ export class Supervisor extends DurableObject {
 
 Keep the following rules in mind when you design with facets:
 
-- The supervisor can't limit what a facet writes. Loaded code in a facet writes to its database directly. If you must enforce a storage quota, don't use a facet. Keep the state in the supervisor and pass it to the code as data, or give the code a capability that checks each write. For more information, see [Give the code capabilities](/build/advanced/dynamic-workers#give-the-code-capabilities).
-- A facet can't set an alarm. A call to `setAlarm()` in a facet throws. Keep the schedule in the supervisor.
-- Writes aren't atomic across databases. A rollback in the supervisor doesn't undo a facet call. Keep data that must commit together in one database.
+- The supervisor cannot limit what a facet writes. Loaded code in a facet writes to its database directly. If you must enforce a storage quota, do not use a facet. Keep the state in the supervisor and pass it to the code as data, or give the code a capability that checks each write. For more information, see [Give the code capabilities](/build/advanced/dynamic-workers#give-the-code-capabilities).
+- A facet cannot set an alarm. A call to `setAlarm()` in a facet throws. Keep the schedule in the supervisor.
+- Writes are not atomic across databases. A rollback in the supervisor does not undo a facet call. Keep data that must commit together in one database.
 - Do checks, quotas, and rate limits in the supervisor before the call.
-- Facets stop when the root object stops or moves, and start again at the next call. Their data is durable, but their memory isn't.
-- There's no API to list facets. Keep a table of facet names in the supervisor.
+- Facets stop when the root object stops or moves, and start again at the next call. Their data is durable, but their memory is not.
+- There is no API to list facets. Keep a table of facet names in the supervisor.
 
 ## Limits
 
@@ -119,6 +120,6 @@ The following table lists the limits of facets:
 
 Keep the following celld behavior in mind when you port facet code from Cloudflare:
 
-- `clone()` isn't available.
-- A facet can't set an alarm.
-- A class in `new_sqlite_classes` can't be a facet class.
+- `clone()` is not available.
+- A facet cannot set an alarm.
+- A class in `new_sqlite_classes` cannot be a facet class.

@@ -1,10 +1,11 @@
 ---
 title: "Queues"
-description: "Run background jobs, fan out work, and retry failed messages."
+description: "Run background jobs in a Judt App with Queues. Send messages, consume them in batches, retry failures, and use a dead-letter queue."
 ---
+
 A queue moves work out of the request. A producer sends messages, and the `queue` handler of your App receives them in batches, with retries and an optional dead-letter queue. Use a queue for email, webhooks, upload processing, and fan-out.
 
-celld, the Judt runtime, implements the Cloudflare Queues API, with one consumer for each queue in your App. For the features that celld doesn't support, see [Differences from Cloudflare](#differences-from-cloudflare).
+celld, the Judt runtime, implements the Cloudflare Queues API, with one consumer for each queue in your App. For the features that celld does not support, see [Differences from Cloudflare](#differences-from-cloudflare).
 
 ## Configure
 
@@ -92,19 +93,19 @@ export default {
 
 Each message has the following members:
 
-- `id`: the message ID. It doesn't change between deliveries.
+- `id`: the message ID. It does not change between deliveries.
 - `timestamp`: the time the message was sent.
 - `body`: the message content.
 - `attempts`: the delivery count, starting at 1.
 - `ack()`: marks the message as done.
 - `retry({ delaySeconds })`: returns the message to the queue.
 
-The batch has `batch.queue`, the queue name. The `batch.ackAll()` and `batch.retryAll()` methods apply to all messages that aren't settled.
+The batch has `batch.queue`, the queue name. The `batch.ackAll()` and `batch.retryAll()` methods apply to all messages that are not settled.
 
-The handler's result decides what happens to messages that you don't settle:
+The handler's result decides what happens to messages that you do not settle:
 
 - If the handler returns without any settle calls, then celld acknowledges all messages.
-- If the handler throws, then all messages that aren't acknowledged go back to the queue.
+- If the handler throws, then all messages that are not acknowledged go back to the queue.
 
 celld adds no backoff of its own. A retry waits for `retry_delay`, or for the `delaySeconds` value that you pass to `retry()`. The preceding example computes an exponential backoff from `msg.attempts`.
 
@@ -118,7 +119,7 @@ Delivery has no order. Retries, delays, and concurrent batches change the order 
 
 ## Fan out from a Cron Trigger
 
-A cron handler that processes many records can run past its time. Instead, let the cron handler select IDs and send them to a queue. The consumer does the slow work:
+A cron handler that processes many records can reach the time limit. Instead, let the cron handler select IDs and send them to a queue. The consumer does the slow work:
 
 ```js index.js
 export default {
@@ -157,13 +158,13 @@ The following table lists the limits of a queue:
 | `max_batch_size` | 100 |
 | `max_batch_timeout` | 60 seconds |
 | `max_concurrency` | 250 |
-| Message retention | Four days. You can't change it. |
+| Message retention | Four days. You cannot change it. |
 
 Each queue has one writer. For high volume, use more queues.
 
 ## Differences from Cloudflare
 
-The following Cloudflare Queues features aren't available on celld:
+The following Cloudflare Queues features are not available on celld:
 
 - Pull consumers
 - The Queues HTTP API

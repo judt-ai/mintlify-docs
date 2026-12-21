@@ -1,8 +1,9 @@
 ---
 title: "Build an AI agent loop"
 sidebarTitle: "AI agent loop"
-description: "Run an agent that calls a model and tools in a loop, with durable state in a Durable Object."
+description: "Build an AI agent in a Judt App. A Durable Object keeps the conversation and tool calls, and its alarm runs the loop one step at a time."
 ---
+
 An agent loop calls a model, runs the tools that the model asks for, and repeats. This guide shows you how to keep each agent session in one Durable Object. The object holds the conversation, the tool calls, and the run status in SQLite, and its alarm moves the loop forward one step at a time. A crash or a restart of celld, the Judt runtime, then resumes the loop from the saved state.
 
 Use this pattern for interactive agents that need chat, live progress, pause, cancel, or approval. For a batch job with no user interaction, you can also use a Workflow. For more information, see [Workflows](/build/background/workflows).
@@ -21,7 +22,7 @@ Make sure that you have the following:
 The design follows these rules:
 
 - **One object for each session.** Your Worker addresses a session with `env.AGENTS.getByName(sessionId)`.
-- **Only the `alarm` handler runs steps.** RPC methods and the `fetch` handler change the status and set the alarm, but they never call the model. Alarms of one object don't overlap, so two steps can't run at the same time.
+- **Only the `alarm` handler runs steps.** RPC methods and the `fetch` handler change the status and set the alarm, but they never call the model. Alarms of one object do not overlap, so two steps cannot run at the same time.
 - **One unit of work for each alarm.** A unit is one model call, or the tool calls of one model response. Each unit must finish within the 300-second limit for one handler call, and one `fetch` has a 120-second limit.
 - **Save before you continue.** The object saves the model response and its tool calls before it runs tools. It saves each tool result before the next model call. After a crash, the alarm runs again and continues from the saved state.
 - **A generation number for each run.** The object increments `generation` on start and on cancel. After each `await`, it compares the number. If the number changed, then a user cancelled or restarted the run during the call, and the object discards the result.
@@ -80,7 +81,7 @@ The run state lives in `ctx.storage.kv` under the following keys:
 </Step>
 <Step title="Add the control methods">
 
-The control methods change the status and set or delete the alarm. They don't call the model:
+The control methods change the status and set or delete the alarm. They do not call the model:
 
 ```js index.js
 import { DurableObject } from "cloudflare:workers";
@@ -158,7 +159,7 @@ Each alarm runs one unit. If tool calls are waiting, then the alarm runs them. O
   }
 ```
 
-The `alarm` handler does its own retries. It catches model errors, sets the alarm with backoff, and sets the status to `failed` after `MAX_ATTEMPTS`. Don't let the `alarm` handler throw for expected errors.
+The `alarm` handler does its own retries. It catches model errors, sets the alarm with backoff, and sets the status to `failed` after `MAX_ATTEMPTS`. Do not let the `alarm` handler throw for expected errors.
 
 </Step>
 <Step title="Call the model and save the response">
@@ -209,7 +210,7 @@ async function callAnthropic(env, messages, tools) {
 }
 ```
 
-A 429 or 5xx response is retryable, and the `alarm` handler retries it with backoff, obeying the `Retry-After` header. Any other 4xx response doesn't improve with a retry, so the function marks it as fatal, and the run fails at once.
+A 429 or 5xx response is retryable, and the `alarm` handler retries it with backoff, obeying the `Retry-After` header. Any other 4xx response does not improve with a retry, so the function marks it as fatal, and the run fails at once.
 
 To show text while the model writes it, call the model with `"stream": true`, and send each delta to the sockets. Save only the complete message.
 
@@ -256,7 +257,7 @@ The `runTools` method runs the pending tool calls of one model response, saves e
 A crash between a tool call and its saved result can cause the tool to run a second time. This method handles both kinds of tool:
 
 - **Idempotent tools** run again after a crash. Give each external side effect an idempotency key. The method passes `${sessionId}:${toolCallId}` as `key`.
-- **Tools that must run at most one time** get the `running` status, and the method calls `await this.ctx.storage.sync()` before the side effect. After a restart, the method doesn't run a `running` call again. It saves the call as an error and gives that result to the model.
+- **Tools that must run at most one time** get the `running` status, and the method calls `await this.ctx.storage.sync()` before the side effect. After a restart, the method does not run a `running` call again. It saves the call as an error and gives that result to the model.
 
 The method truncates each tool output to `MAX_TOOL_OUTPUT` characters before it saves the output.
 
@@ -316,7 +317,7 @@ const TOOL_IMPL = {
 Follow these rules for tools:
 
 - Validate the input before you use it.
-- For each tool that calls the network, set a timeout with `AbortSignal.timeout()` and a limit on the response size. Don't let a URL tool call internal addresses.
+- For each tool that calls the network, set a timeout with `AbortSignal.timeout()` and a limit on the response size. Do not let a URL tool call internal addresses.
 - To run code that the model writes, use a Dynamic Worker with `globalOutbound: null`. For more information, see [Dynamic Workers](/build/advanced/dynamic-workers).
 
 </Step>
@@ -374,7 +375,7 @@ The object sends each saved event to all sockets through the `broadcast` method.
 </Step>
 <Step title="Optional: Require approval for a tool">
 
-For a tool that needs approval, save its tool call with the `waiting_approval` status, set the run status to `waiting_approval`, and don't set the alarm. Add an `approve(toolCallId)` RPC method that sets the tool call to `pending`, sets the run status to `running`, and sets the alarm.
+For a tool that needs approval, save its tool call with the `waiting_approval` status, set the run status to `waiting_approval`, and do not set the alarm. Add an `approve(toolCallId)` RPC method that sets the tool call to `pending`, sets the run status to `running`, and sets the alarm.
 
 </Step>
 </Steps>
@@ -386,7 +387,7 @@ The history grows at each step. Before each model call, check that the history f
 - Send the first user message and the last messages, up to a fixed count.
 - Keep a summary row, and send the summary in place of old messages.
 
-Don't remove a `tool_use` block without its `tool_result` block, because the API refuses the request.
+Do not remove a `tool_use` block without its `tool_result` block, because the API refuses the request.
 
 Also limit the number of steps, the tokens, and the size of each tool result. The example sets `MAX_STEPS`, `max_tokens`, and `MAX_TOOL_OUTPUT`.
 
@@ -397,7 +398,7 @@ Test the loop on the dev server with a mock model server instead of the real pro
 1. Write a local mock server for the `/v1/messages` path. Return a `tool_use` response first, and a text response second.
 1. In the `vars` key of the `wrangler.json` file, set `LLM_BASE_URL` to the URL of the mock server. Remove the var before you deploy.
 1. Start a run, restart the dev server in the middle of the run, and check that the loop continues.
-1. Stop the dev server with `kill -9` during a tool call, send a preview request to start it again, and check that the tool doesn't run a second time.
+1. Stop the dev server with `kill -9` during a tool call. Send a preview request to start it again, and check that the tool does not run a second time.
 1. Check that the next step starts less than one second after the previous step ends.
 1. Cancel a run during a model call, and check that the object discards the result.
 

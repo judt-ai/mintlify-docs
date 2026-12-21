@@ -1,8 +1,9 @@
 ---
 title: "Dynamic Workers"
-description: "Run code that wasn't part of the App at build time, such as user code or AI-generated code."
+description: "Run user code or AI-generated code in a Judt App with Dynamic Workers. Limit its CPU time and network access, and give it only what it needs."
 ---
-A Dynamic Worker is JavaScript that your App loads at runtime into a separate V8 isolate. The code can come from a user, a database, or a model. Use Dynamic Workers for code that you didn't write at build time, such as user transforms, plugins, formulas, and AI-generated tools.
+
+A Dynamic Worker is JavaScript that your App loads at runtime into a separate V8 isolate. The code can come from a user, a database, or a model. Use Dynamic Workers for code that you did not write at build time, such as user transforms, plugins, formulas, and AI-generated tools.
 
 Loaded code gets no bindings and no Secrets. It can use only what you pass to it. celld, the Judt runtime, implements this feature with the Cloudflare Worker Loader API.
 
@@ -70,11 +71,11 @@ A loaded Worker exposes the following entrypoints:
 - `worker.getEntrypoint("NAME", { props, limits })` returns an RPC stub for a `WorkerEntrypoint` export named `NAME`. The `props` value becomes `this.ctx.props` in the loaded code.
 - `worker.getDurableObjectClass("NAME", { props })` returns a class that you can run as a facet. For more information, see [Durable Object facets](/build/advanced/facets).
 
-A loaded Worker can't load other Workers.
+A loaded Worker cannot load other Workers.
 
 ## Run user code under the CPU limit
 
-Top-level code of a module can run outside the `limits.cpuMs` limit. A loop at the top level of user code can then use a CPU core with no limit. To prevent this, don't import user code statically. Load your own runner module with the user code, and import the user code dynamically inside the limited call:
+Top-level code of a module can run outside the `limits.cpuMs` limit. A loop at the top level of user code can then use a CPU core with no limit. To prevent this, do not import user code statically. Load your own runner module with the user code, and import the user code dynamically inside the limited call:
 
 ```js runner.js
 import { WorkerEntrypoint } from "cloudflare:workers";
@@ -97,7 +98,7 @@ We recommend the following practices for user code:
 
 ## Give the code capabilities
 
-The loaded isolate has no `env.DB`, no `env.KV`, and no Secrets. To give access to one of them, export a `WorkerEntrypoint` class from your App, and pass a stub with `props` in the `env` field of the code object. Each call from the loaded code comes back into your code, where you can check it:
+The loaded isolate has no `env.DB`, no `env.KV`, and no Secrets. To give access to one of them, export a `WorkerEntrypoint` class from your App. Then pass a stub with `props` in the `env` field of the code object. Each call from the loaded code comes back into your code, where you can check it:
 
 ```js index.js
 import { WorkerEntrypoint } from "cloudflare:workers";
@@ -119,7 +120,7 @@ In the code object, pass the stub. The `ctx` value is the `ctx` argument of the 
 env: { STORE: ctx.exports.TenantStore({ props: { tenant: tenantId } }) },
 ```
 
-Don't pass raw bindings or Secret values to loaded code. Pass small capabilities with limits instead.
+Do not pass raw bindings or Secret values to loaded code. Pass small capabilities with limits instead.
 
 ## Control network access
 
@@ -131,7 +132,7 @@ The `globalOutbound` field sets what the loaded code can reach:
 
 ## Read logs from loaded code
 
-`console.log` calls in loaded code don't go to the App logs. To collect them, export a tail entrypoint and pass it in the `tails` field:
+`console.log` calls in loaded code do not go to the App logs. To collect them, export a tail entrypoint and pass it in the `tails` field:
 
 ```js index.js
 export class ScriptTail extends WorkerEntrypoint {
@@ -160,13 +161,13 @@ The following table lists the limits of Dynamic Workers:
 | Size of `modules` | 64 MiB |
 | Size of `env` | 1 MiB |
 
-A load over the limit throws. Use stable IDs and the `dispose` method. Don't call `load` for each request.
+A load over the limit throws. Use stable IDs and the `dispose` method. Do not call `load` for each request.
 
 Loaded Workers end with the isolate that loaded them. After a deploy, celld compiles them again.
 
 ## Security boundary
 
-The boundary is a separate V8 isolate in the same process. It isn't a virtual machine. Always set `limits`. For untrusted code, also set `globalOutbound` to `null`.
+The boundary is a separate V8 isolate in the same process. It is not a virtual machine. Always set `limits`. For untrusted code, also set `globalOutbound` to `null`.
 
 ## Differences from Cloudflare
 
@@ -175,5 +176,5 @@ Keep the following celld behavior in mind when you port Dynamic Worker code from
 - The `worker_loaders` entry accepts only `binding`. Set `limits` and `tails` in the code object.
 - celld refuses the `allowExperimental` field.
 - Top-level module code can run outside `limits.cpuMs`. Import user code dynamically inside the limited call.
-- `console.log` in loaded code doesn't reach the App logs. Use a tail.
+- `console.log` in loaded code does not reach the App logs. Use a tail.
 - A process holds a maximum of 256 live Dynamic Workers.

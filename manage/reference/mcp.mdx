@@ -1,8 +1,9 @@
 ---
 title: "MCP server reference"
 sidebarTitle: "MCP server"
-description: "All tools on the Judt MCP server, the API operation each tool sends, and how arguments, results, and retries work."
+description: "All tools of the Judt MCP server, with the API operation and annotations of each one, and how authentication, arguments, results, and retries work."
 ---
+
 This reference lists the tools on the Judt MCP server. Each tool sends a request to the [Judt API](/api-reference/introduction) as the caller, so the tool has the same permissions, validation, and errors as the API operation. To connect a client, see [Connect to MCP](/connect-to-mcp).
 
 ## Server
@@ -18,15 +19,15 @@ This reference lists the tools on the Judt MCP server. Each tool sends a request
 
 ## Authentication settings
 
-Each request to the MCP server must have a credential in the `Authorization` header. The server doesn't accept the session cookie of the Judt dashboard. For how to get each credential, see [Authentication](/manage/authentication).
+Each request to the MCP server must have a credential in the `Authorization` header. The server does not accept the session cookie of the Judt dashboard. For how to get each credential, see [Authentication](/manage/authentication).
 
 ### API key
 
 | Setting | Value |
 | --- | --- |
 | Header | `Authorization: Bearer judt_...` |
-| Access | All Apps in one organization, or one App. An App token can't create Apps or tokens. |
-| Expiration | The window that you set when you create the key. A token from `create_app_token` works for up to 24 hours. |
+| Access | All Apps in one organization, or one App. An App token cannot create Apps or tokens. |
+| Expiration | The time that you set when you create the key. A token from `create_app_token` works for up to 24 hours. |
 | Where to create | The [API keys](https://judt.ai/api-keys) page, or the `create_app_token` tool |
 
 ### OAuth
@@ -51,24 +52,26 @@ The required scope depends on the API requests that a tool sends:
 
 - `apps:read`: tools that only read, such as `list_apps`, `read_file`, and `request_secrets`.
 - `apps:write`: all other tools.
-- `offline_access`: gives the client a refresh token, so you don't sign in again each hour.
+- `offline_access`: gives the client a refresh token, so you do not sign in again each hour.
 
-If a request has no credential or a credential that isn't valid, the server returns `401` with a `WWW-Authenticate` header. The header holds the `resource_metadata` URL and the scopes, so that an MCP client can find the authorization server and start OAuth.
+If a request has no credential or a credential that is not valid, the server returns `401` with a `WWW-Authenticate` header. The header holds the `resource_metadata` URL and the scopes, so that an MCP client can find the authorization server and start OAuth.
 
 ## Supported features
 
-The server is stateless. Each HTTP request stands alone, and the server doesn't issue an `Mcp-Session-Id`.
+The server is stateless. It does not send an `Mcp-Session-Id`.
 
 | Feature | Supported | Notes |
 | --- | --- | --- |
 | Tools | Yes | See [Tools](#tools). |
 | Tool annotations | Yes | `readOnlyHint`, `destructiveHint`, `idempotentHint`, and `openWorldHint`. |
 | Structured tool output | Yes | Each result holds `structuredContent` and the same JSON as text. |
-| Server instructions | Yes | The `initialize` result tells the model the usual order of tool calls and how to handle Secrets and retries. |
+| Server instructions | Yes | They give the model the usual order of tool calls, and say how Secrets and retries work. |
 | Progress notifications | Yes | Sent every 10 seconds during a long call, if the client sends a `progressToken`. |
+| MCP Apps | Yes, on `2026-07-28` | `request_secrets` shows a form in the conversation. |
 | URL elicitation | Yes, on `2026-07-28` | `request_secrets` and `create_deep_link` ask the client to open a page in the Judt dashboard. |
+| Skills | Yes | The `judt` skill, at `skill://judt/SKILL.md`, says how to manage Apps with these tools. |
 | Server Card | Yes | `https://api.judt.ai/mcp/server-card`, and a copy at `https://judt.ai/.well-known/mcp/server-card.json` |
-| Resources | No | Read files with `list_files` and `read_file`. |
+| Resources | Yes | Only the `request_secrets` form and the `judt` skill. To read the files of an App, use `list_files` and `read_file`. |
 | Prompts | No | |
 | Sampling | No | |
 | Completions | No | |
@@ -77,15 +80,16 @@ The server is stateless. Each HTTP request stands alone, and the server doesn't 
 
 ## Tools
 
-The **Effect** column shows the tool's annotations. Many clients use them to decide when to ask you before a call.
+The **Effect** column shows the tool's annotations. Many clients use the annotations to decide when to ask you before a call.
 
 - **Read-only**: the tool changes nothing (`readOnlyHint`).
-- **Write**: the tool adds or changes data, but doesn't replace or remove data that exists.
+- **Write**: the tool adds or changes data, but does not replace or remove data that exists.
 - **Destructive**: the tool can replace or remove data that exists or the published App, change the App's address or access, or create an API key (`destructiveHint`).
 
 | Tool | What it does | API operation | Effect |
 | --- | --- | --- | --- |
 | `get_me` | Returns the person, the organization, the role, and whether the credential reaches one App or all Apps. | `GET /api/me` | Read-only |
+| `get_usage` | Returns the organization's plan, and how much of each limit it used. | `GET /api/usage` | Read-only |
 | `list_apps` | Lists the organization's Apps. To get one App with the status of its sandbox and production, pass `app_id`. | `GET /api/apps`<br />`GET /api/apps/{id}` | Read-only |
 | `create_app` | Creates an App from a template and reserves its address. | `POST /api/apps` | Write |
 | `update_app` | Changes the App's name, slug, or production access. | `PATCH /api/apps/{id}` | Destructive |
@@ -94,28 +98,28 @@ The **Effect** column shows the tool's annotations. Many clients use them to dec
 | `create_deep_link` | Creates a link to a page of the App in the Judt dashboard, for a person to open. The link grants no access and stops working after 24 hours. | `POST /api/apps/{id}/deep-links` | Write |
 | `create_app_token` | Creates an App token that reaches only one App, for up to 24 hours. | `POST /api/tokens` | Destructive |
 | `list_secrets` | Lists the App's Secrets by name. The result never includes values. | `GET /api/apps/{id}/secrets` | Read-only |
-| `request_secrets` | Asks the user to set Secrets on the App's Secrets page in the Judt dashboard, and returns which Secrets are set. | `GET /api/apps/{id}/secrets`<br />`GET /api/apps/{id}/secrets/{name}` | Read-only |
+| `request_secrets` | Asks the user to set Secrets, in a form or on the App's Secrets page in the Judt dashboard. Returns which Secrets are set. | `GET /api/apps/{id}/secrets`<br />`GET /api/apps/{id}/secrets/{name}` | Read-only |
 | `generate_secret` | Creates a Secret with a random value: 32 bytes as base64url. If the Secret exists, returns `409 secret_exists`. | `PUT /api/apps/{id}/secrets/{name}` | Write |
 | `delete_secret` | Deletes a Secret. | `DELETE /api/apps/{id}/secrets/{name}` | Destructive |
 | `list_files` | Lists the App's source files. Filters by path, glob, text, or regular expression. | `GET /api/apps/{id}/files` | Read-only |
-| `read_file` | Reads a file, or a range of its lines. Returns a binary file as base64. | `GET /api/apps/{id}/files/{path}` | Read-only |
-| `write_file` | Creates or replaces a file, up to 1 MiB. | `PUT /api/apps/{id}/files/{path}` | Destructive |
+| `read_file` | Reads a file. To read some of its lines, pass `offset` and `limit`. Returns a binary file as base64. | `GET /api/apps/{id}/files/{path}` | Read-only |
+| `write_file` | Creates or replaces a file, up to 4 MiB. For a binary file, set `encoding` to `base64`. | `PUT /api/apps/{id}/files/{path}` | Destructive |
 | `edit_file` | Replaces an exact string in a text file. | `GET /api/apps/{id}/files/{path}`<br />`PUT /api/apps/{id}/files/{path}` | Destructive |
 | `delete_file` | Deletes a file. | `DELETE /api/apps/{id}/files/{path}` | Destructive |
 | `run_command` | Runs a shell command in the App's sandbox and returns its output. | `POST /api/apps/{id}/commands` | Destructive |
 | `list_commits` | Lists the App's commits, newest first. | `GET /api/apps/{id}/commits` | Read-only |
 | `create_commit` | Commits the sandbox's changes and backs up the commit. | `POST /api/apps/{id}/commits` | Write |
-| `restore_commit` | Resets the sandbox's files to a commit. Production doesn't change. | `POST /api/apps/{id}/restore` | Destructive |
-| `create_preview` | Returns a short-lived URL to the sandbox's dev server. If the App doesn't build, returns `422 preview_failed`. | `POST /api/apps/{id}/preview` | Write |
+| `restore_commit` | Resets the sandbox's files to a commit. Production does not change. | `POST /api/apps/{id}/restore` | Destructive |
+| `create_preview` | Returns a short-lived URL to the sandbox's dev server. If the App does not build, returns `422 preview_failed`. | `POST /api/apps/{id}/preview` | Write |
 | `deploy` | Publishes the App to production and waits until the new version serves. | `POST /api/apps/{id}/deployments` | Destructive |
 | `list_deployments` | Lists the App's deployments. To get one deployment with its status and database migrations, pass `deployment_id`. | `GET /api/apps/{id}/deployments`<br />`GET /api/apps/{id}/deployments/{deployment_id}` | Read-only |
 | `unpublish_app` | Takes the App offline. The next deployment publishes the App again. | `POST /api/apps/{id}/unpublish` | Destructive |
-| `list_events` | Lists what happened to the App's sandbox, deployments, and deletion. | `GET /api/apps/{id}/events` | Read-only |
+| `list_events` | Lists what happened to the App's sandbox, deployments, deletion, and domain. | `GET /api/apps/{id}/events` | Read-only |
 | `list_logs` | Lists the App's log entries from production and the sandbox. | `GET /api/apps/{id}/logs` | Read-only |
 | `list_templates` | Lists the templates that `create_app` can use. | `GET /api/templates` | Read-only |
 | `send_feedback` | Sends feedback to the Judt team. | `POST /api/feedback` | Write |
 
-Tool names are stable identifiers. Judt doesn't rename a tool.
+The name of a tool does not change.
 
 ### API operations without a tool
 
@@ -123,7 +127,7 @@ Tool names are stable identifiers. Judt doesn't rename a tool.
 | --- | --- |
 | `GET /api/apps/{id}/git` | `run_command` with a Git command, such as `git status` or `git diff`. |
 | `POST /api/apps/{id}/stop` | No tool. The sandbox stops when it is idle. |
-| `GET /api/models`, and all operations under `/api/apps/{id}/sessions` | No tool. An agent that connects over MCP edits the files itself. To give work to the Judt agent, use the [dashboard](https://judt.ai/apps) or [the API](/platform-integrations#build-a-workflow-around-the-judt-agent). |
+| `GET /api/models`, and all operations under `/api/apps/{id}/sessions` | No tool. An agent that connects through MCP edits the files itself. To give work to the Judt agent, use the [dashboard](https://judt.ai/apps) or [the API](/platform-integrations#build-a-workflow-around-the-judt-agent). |
 
 ## Arguments
 
@@ -148,68 +152,76 @@ A failed call has `isError: true`. The result holds the API's error, in the form
 
 ## Retries and long calls
 
-Each tool that changes data takes an optional `idempotency_key`. If a call returns `504`, call the tool again with the same key. The retry returns the result of the first request, and doesn't do the work again. `create_visitor_token`, `create_deep_link`, and `create_preview` store nothing, so a retry makes a new token or URL.
+Each tool that changes data takes an optional `idempotency_key`. If a call returns `504`, call the tool again with the same key. The retry returns the result of the first request, and does not do the work again. `create_visitor_token`, `create_deep_link`, and `create_preview` store nothing, so a retry makes a new token or URL.
 
 A call such as `deploy` or `run_command` can take a long time. If the client sends a `progressToken`, the server sends a progress notification every 10 seconds until the call returns.
 
 ## Secrets
 
-No tool takes a Secret's value, so a value never goes through the conversation.
+No tool takes the value of a Secret, so the value is not in the conversation.
 
-- To get a value from the user, call `request_secrets`. While a Secret is missing, the result holds a `url` to the App's Secrets page in the Judt dashboard. If the client supports URL elicitation (revision `2026-07-28`), the client opens the page for the user. Otherwise, give the `url` to the user, and then call `request_secrets` again.
-- To make a value that no other service gives you, such as a session signing key, call `generate_secret`.
+`request_secrets` gets a value from the user. What the user sees depends on the client:
+
+- **If the client supports MCP Apps**, a form shows in the conversation. The values go directly to Judt, and not to the model.
+- **If the client supports URL elicitation**, the client opens the App's Secrets page in the Judt dashboard.
+- **With other clients**, the result has a `url` to the Secrets page for the user to open. A second call to `request_secrets` returns which Secrets are set.
+
+`generate_secret` makes a random value, such as a session signing key.
 
 See [Secrets](/manage/secrets).
 
 ## Troubleshooting
 
 <AccordionGroup>
-  <Accordion title="The client can't connect, or every call returns 401 unauthenticated">
+  <Accordion title="The client cannot connect, or every call returns 401 unauthenticated">
     - Make sure that the header is `Authorization: Bearer judt_...`, with no quotes around the key.
-    - Make sure that the key isn't expired or revoked on the [API keys](https://judt.ai/api-keys) page.
-    - The server doesn't accept the dashboard's session cookie. Use an API key or OAuth.
+    - Make sure that the key is not expired or revoked on the [API keys](https://judt.ai/api-keys) page.
+    - The server does not accept the dashboard's session cookie. Use an API key or OAuth.
     - Make sure that the URL is `https://api.judt.ai/mcp` and that the client uses the Streamable HTTP transport, not SSE or stdio.
   </Accordion>
-  <Accordion title="The browser doesn't open for OAuth">
-    The client doesn't support MCP authorization, or the configuration has an `Authorization` header. Remove the header to use OAuth, or use an API key.
+  <Accordion title="The browser does not open for OAuth">
+    The client does not support MCP authorization, or the configuration has an `Authorization` header. Remove the header to use OAuth, or use an API key.
   </Accordion>
   <Accordion title="401 with invalid_token in WWW-Authenticate">
     The OAuth access token is expired or revoked, or it was issued for a different resource. Refresh the token, or sign in again. If you get the token yourself, request the resource `https://api.judt.ai/mcp`.
   </Accordion>
   <Accordion title="403 insufficient_scope">
-    The OAuth token doesn't have `apps:write`. Disconnect the client, connect it again, and approve all the requested access.
+    The OAuth token does not have `apps:write`. Disconnect the client, connect it again, and approve all the requested access.
   </Accordion>
   <Accordion title="403 forbidden">
     Your organization role is `member`, and the tool needs `owner` or `admin`, for example to deploy or to change Secrets. Ask an `owner` or `admin` to do the action, or to change your role.
   </Accordion>
   <Accordion title="403 app_scoped_token, or 404 not_found for an App that exists">
-    The API key reaches only one App. It can't create Apps or tokens, and other Apps return `404`. Call `list_apps` to see the App that the key reaches. To work on all Apps, use an organization-wide key or OAuth.
+    The API key reaches only one App. It cannot create Apps or tokens, and other Apps return `404`. Call `list_apps` to see the App that the key reaches. To work on all Apps, use an organization-wide key or OAuth.
 
     With OAuth, the token reaches only the organization that you selected when you signed in. To use a different organization, sign in again.
   </Accordion>
+  <Accordion title="403 app_limit_reached or sandbox_limit_reached">
+    The organization is at a limit of its plan. Call `get_usage` to see each limit and when the period ends. For `app_limit_reached`, delete an App or move to a larger plan. For `sandbox_limit_reached`, wait for the next period or move to a larger plan.
+  </Accordion>
   <Accordion title="403 api_token_required on create_app_token">
-    Only an organization-wide API key can create an App token. OAuth access tokens and App tokens can't.
+    Only an organization-wide API key can create an App token. OAuth access tokens and App tokens cannot.
   </Accordion>
   <Accordion title="A call times out, or returns 504">
     The work continues on the server. Call the tool again with the same `idempotency_key` to get the result of the first request. The `504` result holds the key that the request used.
 
-    If the client stops waiting before the server answers, increase the client's tool timeout. A deploy can take up to 9 minutes. The server sends progress notifications every 10 seconds, so that clients that reset their timeout on progress keep waiting.
+    If the client stops waiting before the server answers, increase the client's tool timeout. A deploy can take up to 9 minutes. The server sends a progress notification every 10 seconds, and some clients restart their timeout at each one.
   </Accordion>
   <Accordion title="create_preview returns 422 preview_failed">
-    The dev server can't build or start the App. Read `detail` in the result for the build output, fix the code, and call `create_preview` again. To see more, call `list_logs` with `environment` set to `development`.
+    The dev server cannot build or start the App. Read `detail` in the result for the build output, fix the code, and call `create_preview` again. To see more, call `list_logs` with `environment` set to `development`.
   </Accordion>
   <Accordion title="write_file, edit_file, or delete_file returns 412">
     The file changed after you read it. Read the file again, and then make the change again with the new `etag`.
   </Accordion>
   <Accordion title="edit_file returns old_string_not_found or old_string_not_unique">
-    - `old_string_not_found`: `old_string` isn't in the file. Read the file, and copy the text exactly, with its whitespace and line breaks.
+    - `old_string_not_found`: `old_string` is not in the file. Read the file, and copy the text exactly, with its whitespace and line breaks.
     - `old_string_not_unique`: `old_string` is in the file more than one time. Add more of the text around it, or set `replace_all` to `true`.
   </Accordion>
   <Accordion title="request_secrets returns a url, but no page opens">
-    The client doesn't support URL elicitation. Give the `url` to the user. After the user sets the Secrets, call `request_secrets` again to make sure that each one is `provided`.
+    The client does not support MCP Apps or URL elicitation. Give the `url` to the user. After the user sets the Secrets, call `request_secrets` again to make sure that each one is `provided`.
   </Accordion>
   <Accordion title="A tool is missing from the client">
-    The client keeps the tool list from when it connected. Reconnect the client to load the current list. Some clients also let you turn off tools one at a time; make sure that the tool is on.
+    The client keeps the tool list from when it connected. Reconnect the client to load the current list. Some clients let you turn off each tool. Make sure that the tool is on.
   </Accordion>
   <Accordion title="Something else is wrong">
     Call `send_feedback` with `type` set to `bug`, and say what you tried and what happened. Include the `request_id` from the error, if there is one.

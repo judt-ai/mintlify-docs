@@ -1,16 +1,16 @@
 ---
 title: "Build Apps"
 sidebarTitle: "Introduction"
-description: "Write the code that runs inside a Judt App: a Workers-style JavaScript app on celld, the Judt runtime."
+description: "Write the code of a Judt App: JavaScript in the style of Cloudflare Workers on celld, the Judt runtime, with storage, background work, and assets."
 ---
 
-A Judt App is one Worker in the style of Cloudflare Workers. celld, the Judt runtime, runs the App on V8 isolates. It runs the App in the App's sandbox as a dev server while you build, and in production after you deploy. The pages in this tab explain how to write the code that runs inside an App.
+A Judt App is one Worker in the style of Cloudflare Workers. celld, the Judt runtime, runs the App in V8 isolates. It runs the App on the dev server in the sandbox, and in production after you deploy. The pages in this tab explain how to write the code of an App.
 
 To create, deploy, and publish Apps, and to manage their sandboxes, Secrets, and access, see [Manage Apps](/manage/introduction).
 
 ## The runtime
 
-celld embeds V8 and implements the Cloudflare Workers runtime APIs. It's a WinterCG web runtime, not workerd, Node.js, or a browser. Write standard web-platform JavaScript, such as `fetch`, `Request`, `Response`, streams, `URL`, and Web Crypto. Reach storage and background work through the bindings that you declare in the `wrangler.json` file.
+celld embeds V8 and implements the Cloudflare Workers runtime APIs. It is not workerd, Node.js, or a browser. Write standard web-platform JavaScript, such as `fetch`, `Request`, `Response`, streams, `URL`, and Web Crypto. For storage and background work, use the bindings that you declare in the `wrangler.json` file.
 
 Most of what you know about Cloudflare Workers applies. Where celld differs, the page for each feature says so and says what to do instead. If this documentation and your knowledge of Cloudflare disagree, follow this documentation. For a summary of the differences, see [Differences from Cloudflare Workers](/build/cloudflare-differences).
 
@@ -44,7 +44,7 @@ For the full list of files that an App can contain, see [The App contract](/buil
 
 ## Choose storage and background work
 
-Module-level variables aren't state. Each node runs its own isolates, and celld recycles isolates, so celld doesn't keep a value in a module variable. Keep all durable state in a binding. An App can use many bindings together.
+Do not keep state in a module-level variable. Each node runs its own isolates, and celld can stop an isolate, so the value is not durable. Keep all durable state in a binding. An App can use many bindings together.
 
 The following table lists what to use for each kind of need:
 
@@ -59,7 +59,7 @@ The following table lists what to use for each kind of need:
 | Work on a schedule | [Cron Triggers](/build/background/cron-triggers) |
 | A timer for one object | A Durable Object alarm. For more information, see [Durable Objects](/build/storage/durable-objects). |
 | A process with many steps, sleeps, or waits for events | [Workflows](/build/background/workflows) |
-| Code that you didn't write at build time | [Dynamic Workers](/build/advanced/dynamic-workers) |
+| Code that you did not write at build time | [Dynamic Workers](/build/advanced/dynamic-workers) |
 | A private database for each tenant or plugin | [Durable Object facets](/build/advanced/facets) |
 | An AI agent that calls a model and tools in a loop | A Durable Object with alarms. For more information, see [Build an AI agent loop](/build/advanced/agent-loop). |
 

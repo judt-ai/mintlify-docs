@@ -1,35 +1,35 @@
 ---
 title: "Give an agent access to a single App"
 sidebarTitle: "Give an agent access"
-description: "Create an App token and connect your agent to one App."
+description: "Create an App token that reaches only one App, and connect a coding agent to that App through the Judt MCP server or the REST API."
 ---
 
-When you give an external coding agent access to Judt, you can scope its credential to **one specific App**. An App token lets the agent edit files, run commands, preview, commit, and deploy that App without seeing or modifying any other App in your organization.
+You can give a coding agent access to **one App** only. With an App token, the agent can edit files, run commands, preview, commit, and deploy that App. It cannot see or change the other Apps in your organization.
 
 ## Choose how to connect the agent
 
 | Goal | Credential to use |
 | --- | --- |
-| Restrict the agent to **one App** | Create an **App token** with `POST /api/tokens` and pass it to the MCP server or the REST API. It works for up to 24 hours. |
-| Let the agent create new Apps and manage **all Apps** in your organization | Connect with **OAuth** (browser or device sign-in) or an **All apps API key**. See [Authentication](/manage/authentication). |
+| The agent works on **one App** | An **App token**, which works for up to 24 hours. Follow the steps on this page. |
+| The agent creates Apps and manages **all Apps** in your organization | **OAuth**, or an organization-wide **API key**. See [Authentication](/manage/authentication). |
 
 ## Step 1: Create an App token
 
 <Steps>
   <Step title="Make sure the App exists">
-    In the [Judt dashboard](https://judt.ai/apps), select the App that the agent will work on, or click **New App** to create it first.
+    In the [Judt dashboard](https://judt.ai/apps), select the App for the agent, or click **New App** to create it.
   </Step>
   <Step title="Get an organization-wide API key">
-    Go to [API keys](https://judt.ai/api-keys) and click **Create key**. Set a name and an expiration time, click **Create key**, and copy the key (`judt_...`). Keep this key for yourself. It reaches all Apps in the organization.
+    Go to [API keys](https://judt.ai/api-keys) and click **Create key**. Set a name and an expiration time, click **Create key**, and copy the key (`judt_...`). This key reaches all Apps in the organization, so do not give it to the agent.
 
-    Store the key in an environment variable so it does not appear in your shell history or source code:
+    Store the key in an environment variable, so that it is not in your shell history:
 
     ```bash
     read -rs JUDT_ORG_KEY && export JUDT_ORG_KEY
     ```
   </Step>
   <Step title="Create the App token">
-    Call `POST /api/tokens` with the ID of the App. `expires_in` is in seconds, from `60` to `86400` (24 hours). The default is `3600`.
+    Call `POST /api/tokens` with the ID of the App. The `expires_in` value is in seconds, from `60` to `86400` (24 hours). The default is `3600`.
 
     ```bash
     curl -X POST https://api.judt.ai/api/tokens \
@@ -37,6 +37,8 @@ When you give an external coding agent access to Judt, you can scope its credent
       -H "Content-Type: application/json" \
       -d "{\"name\": \"Claude Code, Customer Portal\", \"app_id\": \"$APP_ID\", \"expires_in\": 86400}"
     ```
+
+    `APP_ID` is the ID of the App (`app_...`).
 
     The `token` value in the response is the App token (`judt_...`). The response is the only place that shows it.
   </Step>
@@ -51,24 +53,24 @@ When you give an external coding agent access to Judt, you can scope its credent
 
 ## What an App token can and cannot do
 
-An App token acts with your organization role (`owner`, `admin`, or `member`) on the selected App only:
+An App token has your organization role, and reaches only the App that you select:
 
-- **Allowed**: Read the App (`GET /api/apps` returns only that App), read and write files, run commands, inspect Git status, create and restore commits, create preview links, and (if your role is `owner` or `admin`) manage Secrets and publish deployments for that App.
-- **Blocked**:
-  - `POST /api/apps` and `POST /api/tokens` return `403 app_scoped_token`.
-  - Any request to `/api/apps/{other_id}` or `/api/apps/{other_id}/*` returns `404 not_found`.
+- **With all roles**, it can read the App, read and write files, run commands, create and restore commits, and create preview links.
+- **With the `owner` or `admin` role**, it can also change and delete the App, change its Secrets, and publish it.
+- **It cannot create Apps or tokens.** `POST /api/apps` and `POST /api/tokens` return `403 app_scoped_token`.
+- **It cannot reach other Apps.** `GET /api/apps` returns only the selected App, and requests for other Apps return `404 not_found`.
 
 <Tip>
-  If you want an agent to edit and test code in the sandbox without being able to deploy to production, delete the App, or change Secrets, create the App token with an API key from an account that has the `member` role.
+  You can let an agent edit and test an App, but not deploy it, delete it, or change its Secrets. Create the App token with the API key of a person who has the `member` role.
 </Tip>
 
 ## Step 2: Connect the agent
 
-You can connect the agent through the **MCP server** or through the **REST API**.
+Connect the agent through the MCP server or the REST API.
 
 <Tabs>
   <Tab title="MCP server (recommended)">
-    Add the Judt MCP server (`https://api.judt.ai/mcp`) to your client with the App token in the `Authorization` header.
+    Add the Judt MCP server (`https://api.judt.ai/mcp`) to your client, with the App token in the `Authorization` header.
 
     For Claude Code:
 
@@ -85,12 +87,12 @@ You can connect the agent through the **MCP server** or through the **REST API**
     You manage my Judt App through the Judt MCP server.
     1. Call list_apps to find the App you have access to.
     2. Read wrangler.json and the source files with list_files and read_file.
-    3. Make the requested changes with write_file and test them with create_preview.
+    3. Make the changes with edit_file and write_file, and test them with create_preview.
     4. Commit your changes with create_commit.
     ```
   </Tab>
   <Tab title="REST API / curl">
-    If your agent runs shell commands instead of MCP tools, start it in a shell where `JUDT_API_KEY` is exported and instruct it to read `https://judt.ai/llms.txt` or `https://api.judt.ai/api/openapi.json`:
+    If your agent runs shell commands and not MCP tools, start it in a shell that has the `JUDT_API_KEY` variable. Then give it a prompt such as this one:
 
     ```text
     You manage a Judt App with the Judt REST API at https://api.judt.ai.
@@ -103,9 +105,9 @@ You can connect the agent through the **MCP server** or through the **REST API**
 
 ## Revoke access when finished
 
-An App token stops working when it expires. To stop it earlier, go to [API keys](https://judt.ai/api-keys), open the menu of the token, and click **Revoke**. Any future request with that token immediately returns `401 unauthenticated`.
+An App token stops working when it expires. To stop it earlier, go to [API keys](https://judt.ai/api-keys), open the menu of the token, and click **Revoke**. Requests with that token then return `401 unauthenticated`.
 
 ## Next steps
 
-- Learn about OAuth sign-in and organization roles in [Authentication](/manage/authentication).
-- See all MCP tools in [Available MCP tools](/connect-to-mcp#available-mcp-tools).
+- To learn about OAuth and organization roles, see [Authentication](/manage/authentication).
+- To see all MCP tools, see the [MCP server reference](/manage/reference/mcp#tools).

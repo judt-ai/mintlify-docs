@@ -1,12 +1,13 @@
 ---
 title: "KV"
-description: "Read and write values by key, with an optional expiration time."
+description: "Store values by key in a Judt App with KV. Use it for sessions, flags, and cached responses, with expiration times and strong consistency."
 ---
+
 KV stores values by string key, with an optional expiry and optional metadata. Use it for sessions, settings, feature flags, tokens, and cached API responses. The Cache API always misses on celld, the Judt runtime, so use KV as your cache.
 
 ## Strong consistency on celld
 
-On celld, KV is strongly consistent. One owner serves each namespace, so a `get` call always sees the last `put` call, from every node. Cloudflare's guidance about stale reads doesn't apply.
+On celld, KV is strongly consistent. One owner serves each namespace, so a `get` call always sees the last `put` call, from every node. Cloudflare's guidance about stale reads does not apply.
 
 This design has the following consequences:
 
@@ -26,11 +27,11 @@ The configuration follows these rules:
 
 - The `binding` and `id` keys are required. An `id` value has 1 to 63 letters, digits, `_`, and `-`, and starts with a letter or a digit. Deploy refuses all other values.
 - Deploy refuses every other key, including `preview_id`.
-- You don't provision the namespace. celld creates it on first use.
+- You do not provision the namespace. celld creates it on first use.
 - Use a separate namespace for each type of data, for example `SESSIONS`, `FLAGS`, and `CACHE`. Each namespace has its own writer.
 
 <Warning>
-Don't change the `id` value after data exists. A different `id` opens an empty namespace, and the data stays under the old `id`.
+Do not change the `id` value after data exists. A different `id` opens an empty namespace, and the data stays under the old `id`.
 </Warning>
 
 ## Read and write values
@@ -92,11 +93,11 @@ The following table lists the limits for KV on celld. A call over a limit throws
 
 ## When not to use KV
 
-KV isn't the right binding for the following needs:
+KV is not the right binding for the following needs:
 
 - **Counters and read-modify-write**: KV has no increment and no compare-and-swap. Two requests that each run `get`, add one, and `put` lose an update. Use a [Durable Object](/build/storage/durable-objects) or a D1 `UPDATE ... SET n = n + 1` statement.
 - **Queries across values**: use [D1](/build/storage/d1).
-- **Values in module variables**: read a value one time for each request. Don't keep it in a module variable across requests.
+- **Values in module variables**: read a value one time for each request. Do not keep it in a module variable across requests.
 - **Large files**: use [R2](/build/storage/r2).
 
 ## Cache API responses in KV

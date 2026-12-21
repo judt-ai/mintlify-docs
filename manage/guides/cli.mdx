@@ -1,21 +1,21 @@
 ---
 title: "Use the Judt CLI"
 sidebarTitle: "Use the CLI"
-description: "Install the Judt CLI, sign in, and manage Apps from a shell, a CI job, or an agent."
+description: "Install the Judt CLI, sign in, and create, edit, and publish Apps from a shell, a CI job, or an agent. Includes exit codes and environment variables."
 ---
 
 The Judt CLI manages Apps from the command line. Each command is one call to the [Judt API](/api-reference/introduction), and its help names that call. Use the CLI when you have a shell but no MCP client.
 
 ## Install the CLI
 
-To install the CLI, use one of these commands:
+To install the CLI, run one of these commands:
 
 | Method | Command |
 | --- | --- |
 | Script (macOS, Linux) | `curl -fsSL https://judt.ai/install \| sh` |
 | Go | `go install github.com/judt-ai/cli/cmd/judt@latest` |
 
-All methods install the same binary. To see how to update your copy, run `judt upgrade`.
+To see how to update the CLI, run `judt upgrade`.
 
 ## Sign in
 
@@ -37,7 +37,7 @@ To check your sign-in, run `judt whoami`. To learn which credential to use, see 
 
 ## Manage an App
 
-Commands under `judt apps` act on one App. To set the App for a directory, run `judt apps use`. The CLI saves the App in `.judt.json`. `judt apps create` saves the new App in the same way. To set the App for one command, use `--app`.
+Most commands under `judt apps` act on one App. To set the App for a directory, run `judt apps use`. The CLI saves the App in the `.judt.json` file. `judt apps create` also saves the new App there. To set the App for one command, use `--app`.
 
 ```bash
 judt apps create --name "Acme hiring"
@@ -61,7 +61,7 @@ To call an API operation directly, use `judt api`:
 judt api GET /api/apps
 ```
 
-All groups and commands have `--help`. The help tells what the command does, which App it acts on, its flags, and the API call that it makes.
+Each command has `--help`. The help gives the purpose of the command, its flags, and the API call that it makes.
 
 ## Use the CLI in a script
 
@@ -76,7 +76,7 @@ The exit code tells you the result. `judt apps run` exits with the exit code of 
 | --- | --- |
 | `0` | The command succeeded. |
 | `1` | The API refused the request, or the request failed. On an error, stderr shows `code: message`. |
-| `2` | The command was not used correctly. |
+| `2` | The command has a wrong argument or flag. |
 | `4` | You are not signed in, or you do not have permission. |
 
 ## Environment variables
@@ -94,6 +94,6 @@ The exit code tells you the result. `judt apps run` exits with the exit code of 
 
 ## Next steps
 
-- See all API operations in the [API reference](/api-reference/introduction).
-- Connect an MCP client in [Connect to MCP](/connect-to-mcp).
-- Limit an agent to one App in [Give an agent access to a single App](/manage/guides/agent-access).
+- To see all API operations, see the [API reference](/api-reference/introduction).
+- To connect an MCP client, see [Connect to MCP](/connect-to-mcp).
+- To limit an agent to one App, see [Give an agent access to a single App](/manage/guides/agent-access).
