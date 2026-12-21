@@ -75,14 +75,16 @@ A loaded Worker cannot load other Workers.
 
 ## Run user code under the CPU limit
 
-Top-level code of a module can run outside the `limits.cpuMs` limit. A loop at the top level of user code can then use a CPU core with no limit. To prevent this, do not import user code statically. Load your own runner module with the user code, and import the user code dynamically inside the limited call:
+The `limits.cpuMs` limit also applies to the top-level code of a module. If user code uses more CPU time than the limit, the call fails with an error such as `Worker exceeded CPU limit of 50 ms`.
+
+Load your own runner module with the user code, and import the user code inside the call. The runner sets the contract for the user code:
 
 ```js runner.js
 import { WorkerEntrypoint } from "cloudflare:workers";
 
 export class Runner extends WorkerEntrypoint {
   async run(input) {
-    // The top-level user code runs here, under limits.cpuMs.
+    // The top-level user code runs here.
     const mod = await import("./user.js");
     return await mod.default(input);
   }
@@ -175,6 +177,5 @@ Keep the following celld behavior in mind when you port Dynamic Worker code from
 
 - The `worker_loaders` entry accepts only `binding`. Set `limits` and `tails` in the code object.
 - celld refuses the `allowExperimental` field.
-- Top-level module code can run outside `limits.cpuMs`. Import user code dynamically inside the limited call.
 - `console.log` in loaded code does not reach the App logs. Use a tail.
 - A process holds a maximum of 256 live Dynamic Workers.
