@@ -1,0 +1,117 @@
+---
+title: "Build Apps with the Judt agent"
+sidebarTitle: "Judt agent"
+description: "Use the built-in Judt agent to create and change an App from a chat. Learn how sessions and turns work, how to give it Secrets, and what its limits are."
+---
+
+The Judt agent is a coding agent in the Judt dashboard. You tell it what you want in a chat. It then changes the source of one App, tests the result on the dev server, and commits its work.
+
+You do not need the Judt agent to use Judt. If you have your own agent, such as Claude, Codex, or Cursor, see [Give your agent access](/manage/guides/agent-access).
+
+## Before you start
+
+- Your plan must include the Judt agent. All plans include it, except the plan of an [agent without a user](/manage/guides/agents-without-a-user).
+- You must be a member of the organization that has the App. All roles can use the Judt agent.
+
+## Start a session
+
+A session is one conversation about one App. Each message that you send starts a turn, which is the work that the agent does for that message.
+
+<Steps>
+  <Step title="Open the App">
+    In the [dashboard](https://judt.ai/apps), select the App. The agent panel is next to the preview. On a small screen, select the **Agent** tab.
+  </Step>
+  <Step title="Send a message">
+    Say what you want the App to do, and select **Send**. The agent shows the files that it changes and the commands that it runs.
+  </Step>
+  <Step title="Look at the result">
+    When the turn is complete, open the App in **Preview & Edit**. If something is not correct, send another message.
+  </Step>
+  <Step title="Publish">
+    When you are satisfied, tell the agent to deploy the App. It does not deploy if you do not ask for it. You can also [publish the App yourself](/manage/guides/publish).
+  </Step>
+</Steps>
+
+To start a new conversation about the same App, select **New session**. All members of the organization can read the sessions of an App.
+
+## What the agent can do
+
+The agent works through the same public API that you use. It can:
+
+- Read, create, change, and delete the files of the App.
+- Run commands in the sandbox, for up to 120 seconds each.
+- Open the dev server to find build errors, and read the logs of the App.
+- Create commits, and deploy the App when you ask.
+- See the names of Secrets, and ask you for the ones that it needs. It cannot see their values.
+
+Each turn acts as the person who sent the message, and has that person's role. If you are a `member`, the agent cannot deploy the App or set Secrets for you. See [Organizations and roles](/manage/concepts/organizations).
+
+### Project notes
+
+The agent keeps notes about the App in the `AGENTS.md` file, at the root of the source. It reads this file at the start of each turn. To give the agent rules that always apply, add them to this file.
+
+## Send a message during a turn
+
+An App runs one turn at a time. While the agent works, you can send more messages:
+
+- **Queue**: the message waits, and starts a new turn after this one.
+- **Send now**: the agent reads the message at the next step of this turn. Only the person who started the turn can do this.
+
+To stop the agent, select **Cancel**. The changes that the agent made stay in the sandbox. If a command runs when you cancel, it can continue until its time limit.
+
+## Give the agent a Secret
+
+<Warning>
+  Do not put passwords or API keys in a message. The text of a session stays in its history, and all members can read it.
+</Warning>
+
+If the agent needs a Secret, the turn waits and the dashboard shows a form with the name of the Secret. Enter the value, and select **Save secret**. The turn then continues. The agent gets the name of the Secret, and not the value.
+
+- To save a Secret, you need the `owner` or `admin` role.
+- To continue without the Secret, select **Decline**. You can add a note for the agent.
+- If no person answers in 24 hours, the turn fails. You can send a new message to try again.
+
+## Undo the work of a turn
+
+When a turn completes, Judt commits the changes that the agent did not commit. To go back to the version from before the turn:
+
+1. In the App, open **Settings** and select **Commits**.
+2. Find the last commit before the turn.
+3. Select **Restore**, and enter the ID of that commit (`cmt_...`).
+
+This replaces the files in the sandbox, and does not change production. If the agent also deployed the App, deploy the earlier commit to change production. See [Commits and deployments](/manage/concepts/deployments).
+
+With the API, each turn has a `base_commit_id`, which is the commit from before the turn. Send it to `POST /api/apps/{id}/restore`.
+
+## Select a model
+
+By default, the model is **Auto**. Judt then selects a Claude model and an effort for each turn. It uses a faster model for easy tasks, and a more capable model for difficult tasks.
+
+To use the same model for each turn, select it in the **Model and effort** menu. A higher effort lets the model think for longer. This can give better results for difficult tasks, but the turn takes more time.
+
+To list the models with the API, call `GET /api/models`.
+
+## Limits
+
+| Limit | Value | Result |
+| --- | --- | --- |
+| Active turns in one App | 1 | A message in another session returns `409 agent_busy`. |
+| Messages in the queue of a session | 5 | The next message returns `409 queue_full`. |
+| Turns that run at the same time in one organization | 3 | The next turn returns `429 agent_limit`. A turn that waits for a Secret does not count. |
+| Time of one turn | 60 minutes | The turn fails, but its changes stay in the sandbox. To continue, send another message. Time spent waiting for a Secret does not count. |
+| Size of one message | 32 KiB | The API returns `400 invalid_request`. |
+
+The agent uses the sandbox of the App, so its work uses the [sandbox hours](/manage/concepts/plans-and-usage) of your organization.
+
+## Use the agent from your own code
+
+You can also start sessions with the API or the CLI. The MCP server does not have tools for the Judt agent, because an agent that uses MCP changes the files itself.
+
+- **API**: see [Build a workflow around the Judt agent](/platform-integrations#build-a-workflow-around-the-judt-agent).
+- **CLI**: use `judt apps sessions create` with `--message`. See [the CLI guide](/manage/guides/cli).
+
+## Next steps
+
+- To publish the App, see [Publish an App](/manage/guides/publish).
+- To learn how Secrets get to your App, see [Secrets](/manage/secrets).
+- To connect your own agent, see [Give your agent access](/manage/guides/agent-access).

@@ -1,0 +1,86 @@
+---
+title: "Organizations and roles"
+sidebarTitle: "Organizations"
+description: "Learn how an organization owns Apps on Judt, what each role can do, and how to invite, change, and remove members or delete an organization."
+---
+
+An organization owns your Apps, their Secrets, and the plan that sets their limits. Each person in the organization is a member with a role, and the role controls what that person and their agents can do.
+
+When you create an account, Judt creates an organization for you and makes you its `owner`. You cannot create more organizations, but you can join the organizations of other people.
+
+## Roles
+
+| Action | `member` | `admin` | `owner` |
+| --- | --- | --- | --- |
+| Read all Apps, their logs, and the names of their Secrets | Yes | Yes | Yes |
+| Change files, run commands, and create or restore commits | Yes | Yes | Yes |
+| Create preview links and visitor tokens | Yes | Yes | Yes |
+| Open published Apps that have `private` access | Yes | Yes | Yes |
+| Use the Judt agent | Yes | Yes | Yes |
+| Create, change, and delete Apps | No | Yes | Yes |
+| Set and delete Secrets | No | Yes | Yes |
+| Deploy and unpublish Apps | No | Yes | Yes |
+| Change the plan and manage billing | No | Yes | Yes |
+| Rename the organization, and invite, change, or remove members | No | Yes | Yes |
+| Change or remove an owner, or make a person an owner | No | No | Yes |
+| Delete the organization | No | No | Yes |
+
+An action that your role does not allow returns `403 forbidden`.
+
+### Roles and agents
+
+An API key, an OAuth token, and a turn of the Judt agent act as a person in one organization, and have the role of that person. An agent cannot do more than the person can.
+
+Judt checks the role for each request. If you change the role of a person, the change applies immediately to their API keys, their OAuth tokens, and their agents.
+
+To see the organization and the role of a credential, call `GET /api/me`.
+
+## Manage members
+
+To manage members, open the [Organization](https://judt.ai/organization) page in the dashboard. You need the `owner` or `admin` role.
+
+### Invite a person
+
+1. Under **Add Team Members**, enter the email address of the person.
+2. Select a role. The default is **Member**.
+3. Select **Send invitation**.
+
+Judt sends an email with a link. The person must sign in with the email address that you invited. The invitation expires after 48 hours. If it expires, send a new one.
+
+To cancel an invitation, find it under **Pending Invitations**.
+
+### Change a role
+
+Under **Members**, select a different role for the person. You cannot change your own role. Only an owner can make a person an owner, or change the role of an owner.
+
+### Remove a person
+
+Under **Members**, remove the person. Their access ends immediately, and their API keys and agents can no longer use the Apps of the organization. The Apps stay in the organization.
+
+## Work in more than one organization
+
+If you are in more than one organization, the dashboard shows the Apps of the active organization. To change it, open the account menu and select an organization under **Switch organization**.
+
+Each API key and OAuth token is for one organization. When you connect an agent, you select the organization that it can use. To use an agent with a different organization, connect it again or create another API key.
+
+## Leave an organization
+
+On the Organization page, select **Leave organization**. You lose access to its Apps immediately.
+
+An organization must always have an owner. If you are the only owner, make another person an owner first.
+
+## Delete an organization
+
+Only an owner can delete an organization. On the Organization page, select **Delete organization**, and enter its name to confirm.
+
+<Warning>
+  You cannot undo this action. It deletes the organization, its members, its invitations, and its API keys.
+</Warning>
+
+You cannot delete an organization that has Apps, or that had Apps in the past, because Judt keeps a record of deleted Apps.
+
+## Next steps
+
+- To see the limits that all members share, see [Plans, limits, and usage](/manage/concepts/plans-and-usage).
+- To create an API key or connect an agent, see [Authentication](/manage/authentication).
+- To give an agent access to only one App, see [Give your agent access](/manage/guides/agent-access).

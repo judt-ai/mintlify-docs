@@ -1,0 +1,152 @@
+---
+title: "Agents without a user"
+sidebarTitle: "Agents without a user"
+description: "Let an agent register on Judt without a person, publish an App, and give that App to a person later. Includes the requests, limits, and time periods."
+---
+
+An agent can start on Judt before a person has an account. It registers itself, gets an organization of its own, and can build and publish one App. Later, a person can claim the App and move it to their organization.
+
+If the agent has a user, use a different method. The agent then works in the user's organization, with the limits of its plan. See [Authentication](/manage/authentication).
+
+## How it works
+
+1. The agent registers with one request. It does not need an email address, a password, or an API key.
+2. The agent exchanges its identity assertion for an access token.
+3. The agent creates, tests, and publishes an App.
+4. The agent asks a person to claim the App. The person signs in and approves.
+5. The App moves to the person's organization, and the agent gets new tokens that act for that person.
+
+If no person claims the App in 30 days, Judt deletes it.
+
+## Limits before a claim
+
+- One App.
+- One sandbox hour in total. The hours do not reset each month.
+- No access to the Judt agent.
+
+To see how much of each limit is used, the agent can call `GET /api/usage`. At a limit, requests return `403 app_limit_reached` or `403 sandbox_limit_reached`. A claim moves the App to the plan of the person's organization, so it also ends these limits. See [Plans, limits, and usage](/manage/concepts/plans-and-usage).
+
+## Register the agent
+
+Send this request without credentials:
+
+```bash
+curl -X POST https://judt.ai/api/auth/agent/identity \
+  -H "Content-Type: application/json" \
+  -d '{"type": "anonymous"}'
+```
+
+The response has these fields:
+
+```json
+{
+  "registration_id": "reg_...",
+  "registration_type": "anonymous",
+  "identity_assertion": "IDENTITY_ASSERTION",
+  "assertion_expires": "2027-01-21T09:00:00.000Z",
+  "pre_claim_scopes": ["apps:read", "apps:write"],
+  "claim_url": "https://judt.ai/api/auth/agent/identity/claim",
+  "claim_token": "clm_...",
+  "claim_token_expires": "2027-01-21T09:00:00.000Z",
+  "post_claim_scopes": ["apps:read", "apps:write"]
+}
+```
+
+- The `identity_assertion` gets access tokens.
+- The `claim_token` lets a person claim the App.
+
+<Warning>
+  Judt sends the `identity_assertion` and the `claim_token` only one time. Store both of them as secrets. Without them, the agent cannot get a new access token, and no person can claim the App.
+</Warning>
+
+Both values are valid for 30 days. One network address can register up to five agents in an hour. After that, the API returns `429 rate_limited` with a `Retry-After` header.
+
+## Get an access token
+
+Exchange the identity assertion for an access token:
+
+```bash
+curl -X POST https://judt.ai/api/auth/oauth2/token \
+  -d "grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer" \
+  -d "assertion=$IDENTITY_ASSERTION" \
+  -d "resource=https://api.judt.ai" \
+  -d "resource=https://api.judt.ai/mcp"
+```
+
+The two `resource` values make the token work with the API and the MCP server. If you do not send `resource`, the token works only with the API.
+
+The access token is valid for one hour. To get a new one, send the same request again.
+
+The agent can now use Judt like any other agent. To create and publish an App, see the [Quickstart](/manage/quickstart).
+
+## Give the App to a person
+
+<Steps>
+  <Step title="Start the claim">
+    Send the claim token and the email address of the person:
+
+    ```bash
+    curl -X POST https://judt.ai/api/auth/agent/identity/claim \
+      -H "Content-Type: application/json" \
+      -d "{\"claim_token\": \"$CLAIM_TOKEN\", \"email\": \"person@example.com\"}"
+    ```
+
+    The response has a `claim_attempt` object with a `user_code` and a `verification_uri_complete`. The code is valid for 10 minutes. After that, send the request again to get a new code.
+  </Step>
+  <Step title="Send the link to the person">
+    Give the person the `verification_uri_complete` link and the `user_code`. The person opens the link and signs in with the email address from the request. If the person has no account, Judt creates one.
+  </Step>
+  <Step title="The person approves">
+    The page shows the App and the code. If the code is the same as the `user_code`, the person selects the organization that gets the App, and then selects **Claim**. The person must be an `owner` or `admin` of that organization.
+  </Step>
+  <Step title="Get the new tokens">
+    While the person decides, the agent sends this request every 5 seconds:
+
+    ```bash
+    curl -X POST https://judt.ai/api/auth/oauth2/token \
+      -d "grant_type=urn:workos:agent-auth:grant-type:claim" \
+      -d "claim_token=$CLAIM_TOKEN" \
+      -d "resource=https://api.judt.ai" \
+      -d "resource=https://api.judt.ai/mcp"
+    ```
+
+    After the approval, the response has a new access token and a new `identity_assertion`. Store the new assertion, and delete the old one.
+  </Step>
+</Steps>
+
+Until the person approves, the token request returns one of these errors:
+
+| Error | Meaning | Action |
+| --- | --- | --- |
+| `authorization_pending` | The person did not answer yet. | Continue to send the request every 5 seconds. |
+| `slow_down` | The requests are too frequent. | Wait longer between requests. |
+| `access_denied` | The person refused, or a different account approved the code. | Ask the person, and start a new claim if they want the App. |
+| `expired_token` | The code or the registration expired. | Start a new claim. If the registration expired, register again. |
+
+## What changes after a claim
+
+- The App belongs to the person's organization and counts toward its plan. Its address does not change.
+- The sandbox hours that the agent used also count for that organization.
+- The old access token, the old identity assertion, and all API keys that the agent created stop working.
+- The agent can continue to work on the App for the person for 30 days. To stop its access earlier, the person can disconnect it on the [Connections](https://judt.ai/connections) page.
+
+If the plan of the organization has no room for another App, the page shows an error and the App stays with the agent. The person can select a different organization, delete an App, or move to a larger plan, and then select **Claim** again. If the code expires first, start a new claim. A new claim can be for the same person or for a different one.
+
+## End a registration
+
+To end the registration before a claim, revoke the identity assertion:
+
+```bash
+curl -X POST https://judt.ai/api/auth/oauth2/revoke \
+  -d "token=$IDENTITY_ASSERTION"
+```
+
+<Warning>
+  If no person claimed the App, Judt also deletes the App.
+</Warning>
+
+## Next steps
+
+- For the full procedure in a format for agents, see [`auth.md`](https://judt.ai/auth.md#registration-without-a-person).
+- To connect an agent that has a user, see [Give your agent access](/manage/guides/agent-access).
+- To learn about roles in the organization that gets the App, see [Organizations and roles](/manage/concepts/organizations).

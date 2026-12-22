@@ -52,7 +52,7 @@ When you create or read an App with `POST /api/apps` or `GET /api/apps/{id}`, th
 | `production` | Who can open the published App, and its state. See [Production status](#production-status). |
 | `deleted_at` | The time when the App was deleted, or `null`. |
 
-To create, change, or delete an App, you need the `owner` or `admin` role. Your plan sets the number of Apps that your organization can have. At the limit, `POST /api/apps` returns `403 app_limit_reached`. To see the limit, call `GET /api/usage`.
+To create, change, or delete an App, you need the `owner` or `admin` role. Your plan sets the number of Apps that your organization can have. At the limit, `POST /api/apps` returns `403 app_limit_reached`. To see the limit, call `GET /api/usage`. See [Plans, limits, and usage](/manage/concepts/plans-and-usage).
 
 ## Templates
 

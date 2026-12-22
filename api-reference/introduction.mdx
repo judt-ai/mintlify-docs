@@ -75,6 +75,8 @@ Each API key and OAuth token acts as you in one organization and has your role i
 | `owner`, `admin` | All actions. Only these roles can create, change, and delete Apps, set and delete Secrets, and deploy or unpublish an App. |
 | `member` | Read all Apps and the names of their Secrets, change files, run commands, create and restore commits, create preview links and visitor tokens, and use the Judt agent. Other requests return `403 forbidden`. |
 
+To invite members and change roles, see [Organizations and roles](/manage/concepts/organizations).
+
 ## Sandboxes, retries, and time limits
 
 - **Sandboxes**: `POST /api/apps` does not start a sandbox. A request that needs the sandbox starts it, for example to read a file or run a command. The sandbox stops when it is idle. See [Sandbox](/manage/concepts/sandbox).
@@ -135,7 +137,7 @@ If the server refuses a credential, the response has a JSON error body and a `WW
 | `400` | `invalid_path`, `reserved_path` | The file path is not a relative source path, or it is a [reserved path](/manage/concepts/sandbox#reserved-paths). |
 | `400` | `password_required`, `password_not_applicable` | `password` visibility needs a password, or you sent a password for another visibility. |
 | `400` | `invalid_hostname` | The `domain` is not a hostname that you can use. |
-| `403` | `app_limit_reached` | The organization has the maximum number of Apps for its plan. Delete an App, or move to a larger plan. To see the limits, call `GET /api/usage`. |
+| `403` | `app_limit_reached` | The organization has the maximum number of Apps for its plan. Delete an App, or move to a larger plan. To see the limits, call `GET /api/usage`. See [Plans, limits, and usage](/manage/concepts/plans-and-usage). |
 | `403` | `sandbox_limit_reached` | The organization used all the sandbox hours of its plan. |
 | `403` | `agent_unavailable` | The plan does not include the Judt agent. |
 | `404` | `not_found`, `file_not_found`, `template_not_found` | The App, file, Secret, commit, deployment, session, turn, or template does not exist, or the API key is for a different App. |

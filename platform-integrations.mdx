@@ -91,7 +91,7 @@ A preview shows the code in the sandbox, and not the published App. Make this di
 
 ### Build a workflow around the Judt agent
 
-Use this workflow if you want the Judt agent to write the code. A session is a conversation about one App, and each message starts a turn. Send these requests with an API key or an App token:
+Use this workflow if you want the [Judt agent](/manage/guides/judt-agent) to write the code. A session is a conversation about one App, and each message starts a turn. Send these requests with an API key or an App token:
 
 1. Create a session with `POST /api/apps/{id}/sessions`. To start the first turn at once, send a `message`.
 2. Send more messages with `POST /api/apps/{id}/sessions/{session_id}/turns`. The API returns before the agent finishes.

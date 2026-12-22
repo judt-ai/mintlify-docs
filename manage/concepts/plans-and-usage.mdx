@@ -1,0 +1,100 @@
+---
+title: "Plans, limits, and usage"
+sidebarTitle: "Plans and usage"
+description: "Learn what a Judt plan limits, how to see how much your organization used, what happens at a limit, and how to change or cancel a plan."
+---
+
+A plan sets how many Apps your organization can have, and how many hours its sandboxes can run. The plan belongs to the organization, not to a person, and all members share its limits.
+
+This page explains how the limits work. For the price and the limits of each plan, see [Pricing](https://judt.ai/pricing).
+
+## What a plan limits
+
+| Limit | What Judt counts | When it resets |
+| --- | --- | --- |
+| **Apps** | The Apps of the organization that are not deleted. An App counts if it is published or not. | It does not reset. To make room for a new App, delete an App. |
+| **Sandbox hours** | The time that the sandboxes of the organization run, added together. If two sandboxes run for one hour, they use two hours. | At the start of each calendar month (UTC). |
+
+A sandbox runs while you or your agent edit files, run commands, or preview an App. It stops when it is idle, and a stopped sandbox does not use hours. See [Sandbox lifecycle](/manage/concepts/sandbox#sandbox-lifecycle).
+
+Published Apps do not use sandbox hours.
+
+The pricing page also lists an amount of bandwidth for each plan. Judt does not stop your Apps if they use more bandwidth than this amount.
+
+## See your usage
+
+You can see the plan and the usage of your organization in these places. All members can see them.
+
+- **Dashboard**: open [Plan and usage](https://judt.ai/billing).
+- **MCP**: call the `get_usage` tool.
+- **API**: call `GET /api/usage`.
+
+```bash
+curl https://api.judt.ai/api/usage \
+  -H "Authorization: Bearer $JUDT_API_KEY"
+```
+
+This is an example of the response. Your limits can be different.
+
+```json
+{
+  "plan": { "id": "free", "name": "Free" },
+  "period": {
+    "start": "2026-12-01T00:00:00.000Z",
+    "end": "2027-01-01T00:00:00.000Z"
+  },
+  "apps": { "used": 2, "limit": 3 },
+  "sandbox_hours": { "used": 4.25, "limit": 10 }
+}
+```
+
+- If a `limit` is `null`, the plan does not have that limit.
+- `period` is the month that the sandbox hours are for. It is `null` for an [agent without a user](/manage/guides/agents-without-a-user), because its hours do not reset.
+
+## What happens at a limit
+
+### At the App limit
+
+You cannot create an App. `POST /api/apps` returns `403 app_limit_reached`. The Apps that you have continue to work.
+
+To create an App again, delete an App or move to a larger plan.
+
+### At the sandbox hour limit
+
+- Judt commits the changes in each sandbox that runs, saves a backup, and stops the sandbox.
+- Each App whose sandbox stopped gets an event with the code `sandbox_limit_reached`. To read the events, call `GET /api/apps/{id}/events`.
+- A request that needs a sandbox returns `403 sandbox_limit_reached`. This includes file changes, commands, previews, and new deployments. See [Which endpoints start the sandbox](/manage/concepts/sandbox#which-endpoints-start-the-sandbox).
+- Published Apps continue to serve.
+
+You can use the sandboxes again when the next month starts, or when you move to a larger plan.
+
+## Change your plan
+
+To change the plan, you need the `owner` or `admin` role in the organization. See [Organizations and roles](/manage/concepts/organizations).
+
+<Steps>
+  <Step title="Open Plan and usage">
+    In the dashboard, open [Plan and usage](https://judt.ai/billing). If you are in more than one organization, make sure that the correct organization is active.
+  </Step>
+  <Step title="Select a plan">
+    Select the button of the plan that you want. If the plan shows **Not on sale yet**, you cannot select it now. For the Enterprise plan, [contact us](https://judt.ai/contact).
+  </Step>
+  <Step title="Complete the change in Stripe">
+    Judt uses Stripe for payments. Enter the payment details or confirm the change on the Stripe page. Stripe then sends you back to Judt.
+  </Step>
+</Steps>
+
+These rules apply when you change a plan:
+
+- **Upgrade**: the new plan starts immediately, and you pay only for the part of the billing period that remains.
+- **Downgrade**: delete Apps first if you have more Apps than the smaller plan allows.
+- **Cancel**: you keep the plan until the end of the billing period that you paid for.
+- **Failed payment**: you keep the plan while Stripe tries the payment again.
+
+Organizations from the beta stay on the Beta plan until an owner or admin selects a different plan.
+
+## Next steps
+
+- To control who can change the plan, see [Organizations and roles](/manage/concepts/organizations).
+- To learn when a sandbox starts and stops, see [Sandbox](/manage/concepts/sandbox).
+- To handle limit errors in your code, see [Errors](/api-reference/introduction#errors).

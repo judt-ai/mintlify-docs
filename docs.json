@@ -29,13 +29,17 @@
             "pages": [
               "manage/concepts/apps",
               "manage/concepts/sandbox",
-              "manage/concepts/deployments"
+              "manage/concepts/deployments",
+              "manage/concepts/plans-and-usage",
+              "manage/concepts/organizations"
             ]
           },
           {
             "group": "Guides",
             "pages": [
               "manage/guides/agent-access",
+              "manage/guides/judt-agent",
+              "manage/guides/agents-without-a-user",
               "manage/guides/troubleshoot",
               "connect-to-mcp",
               "manage/guides/cli",
