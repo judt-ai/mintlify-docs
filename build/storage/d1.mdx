@@ -104,7 +104,8 @@ Follow these rules when you query:
 - `RETURNING` clauses work with the `first` and `all` methods.
 - To page through large results, use keyset pagination, for example `WHERE id > ? ORDER BY id LIMIT ?`.
 - Store times as integers (`Date.now()`) and booleans as `0` or `1`. JSON functions work on TEXT columns.
-- Foreign keys apply only after `PRAGMA foreign_keys = ON`.
+- Foreign keys always apply, without a PRAGMA. A statement that breaks one throws `FOREIGN KEY constraint failed`. To insert a child row before its parent, put both statements in one `batch` call that starts with `PRAGMA defer_foreign_keys = ON`.
+- Do not use `PRAGMA foreign_keys = OFF`. It stays in effect for later requests, and it has no effect in a `batch` call or a migration.
 
 ### Bind types
 

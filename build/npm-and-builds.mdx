@@ -115,7 +115,7 @@ For a Vite App, configure the server build to do the following:
 - Resolve the `workerd` and `worker` conditions.
 - Bundle all packages, with `noExternal: true`.
 - Keep `cloudflare:` and `node:` imports external.
-- Write one file, with `inlineDynamicImports: true`.
+- Write one file, with `codeSplitting: false`.
 
 The following example shows this configuration for Vite 8:
 
@@ -127,13 +127,15 @@ export default defineConfig({
       build: {
         rolldownOptions: {
           external: [/^cloudflare:/, /^node:/],
-          output: { inlineDynamicImports: true },
+          output: { codeSplitting: false },
         },
       },
     },
   },
 });
 ```
+
+Vite 7 does not recognize `rolldownOptions` or `codeSplitting`. In Vite 7, use `rollupOptions` with `output: { inlineDynamicImports: true }`.
 
 <Warning>
 Do not use `@cloudflare/vite-plugin` or `vite dev`. They run workerd, and the output of the plugin does not deploy on Judt.

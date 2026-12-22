@@ -64,23 +64,50 @@ Follow these rules when you upload:
 
 ## Download a file
 
-The following handler serves an object, with support for range requests and conditional requests:
+The following handler serves an object, with support for range requests and the `If-None-Match` header:
 
 ```js index.js
 // GET /files/:key
 async function download(request, env, key) {
-  const object = await env.FILES.get(key, { range: request.headers, onlyIf: request.headers });
+  const range = hasSingleRange(request) ? request.headers : undefined;
+  let object;
+  try {
+    object = await env.FILES.get(key, { range });
+  } catch (error) {
+    if (error.code !== 10039) throw error; // 10039: the range starts after the end of the file
+    const { size } = await env.FILES.head(key);
+    return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+  }
   if (object === null) return new Response("not found", { status: 404 });
-  const headers = new Headers();
+  const headers = new Headers({ "accept-ranges": "bytes" });
   object.writeHttpMetadata(headers);
   headers.set("etag", object.httpEtag);
-  if (!("body" in object)) return new Response(null, { status: 304, headers }); // precondition failed
-  if (object.range) {
-    headers.set("content-range", `bytes ${object.range.offset}-${object.range.offset + object.range.length - 1}/${object.size}`);
+  if (request.headers.get("if-none-match")?.includes(object.httpEtag)) {
+    await object.body.cancel();
+    return new Response(null, { status: 304, headers });
   }
-  return new Response(object.body, { status: object.range ? 206 : 200, headers });
+  if (!range) return new Response(object.body, { headers });
+  const { offset, length } = object.range;
+  headers.set("content-range", `bytes ${offset}-${offset + length - 1}/${object.size}`);
+  return new Response(object.body, { status: 206, headers });
+}
+
+// Returns true if the Range header has one range that the get method can read
+function hasSingleRange(request) {
+  const match = /^bytes=(\d{0,15})-(\d{0,15})$/.exec(request.headers.get("range") ?? "");
+  if (!match) return false;
+  const [, first, last] = match;
+  if (first === "") return last !== "";
+  return last === "" || Number(last) >= Number(first);
 }
 ```
+
+Follow these rules when you download:
+
+- Check the `Range` header before you pass it to the `get` method, which reads one `bytes=` range. The method throws if the header has more than one range, a different unit, or an end before the start. For those requests, the example ignores the header and sends the full file.
+- If the range starts after the end of the file, then the `get` method throws an error with the `code` value `10039`. Return a `416` response.
+- Do not use `object.range` to choose between the `200` and `206` statuses. The `get` method always sets it, even when the request has no `Range` header.
+- Compare the `If-None-Match` header in the Worker. Do not pass `request.headers` as the `onlyIf` option of the `get` method. The dev server compares etags without quotes, so the quoted etag that a browser sends never matches.
 
 ## R2 API
 
@@ -88,7 +115,7 @@ The following table summarizes the methods of an R2 binding:
 
 | Method | Notes |
 |---|---|
-| `get(key, { range, onlyIf })` | Returns an `R2ObjectBody` (with `.body`, `.text()`, `.json()`, and `.arrayBuffer()`), or `null`. The `range` option is `{ offset, length }`, `{ suffix }`, or a `Headers` object with a `Range` header. Both options are optional. |
+| `get(key, { range, onlyIf })` | Returns an `R2ObjectBody` (with `.body`, `.text()`, `.json()`, and `.arrayBuffer()`), or `null`. The `range` option is `{ offset, length }`, `{ suffix }`, or a `Headers` object with one range in its `Range` header. If the `onlyIf` condition fails, then the returned object has no `body`. Both options are optional. |
 | `put(key, value, { httpMetadata, customMetadata, onlyIf, sha256 })` | The value is a string, `ArrayBuffer`, typed array, `Blob`, or `ReadableStream`. Returns `null` if the `onlyIf` condition fails. All options are optional. |
 | `head(key)` | Returns the metadata only, or `null`. |
 | `delete(keys)` | Deletes a maximum of 1,000 keys in each call. |
@@ -97,7 +124,7 @@ The following table summarizes the methods of an R2 binding:
 
 An `R2Object` has the `key`, `size`, `etag`, `httpEtag`, `uploaded`, `httpMetadata`, `customMetadata`, and `range` properties. The `version` property is the same as the `etag` property.
 
-Conditional calls work.
+The `onlyIf` option works in the `get` and `put` methods. In the `get` method, give it the etag without quotes, which is the `etag` property and not the `httpEtag` property.
 
 ## Keys
 
