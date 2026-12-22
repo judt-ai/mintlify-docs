@@ -74,10 +74,13 @@ An organization must always have an owner. If you are the only owner, make anoth
 Only an owner can delete an organization. On the Organization page, select **Delete organization**, and enter its name to confirm.
 
 <Warning>
-  You cannot undo this action. It deletes the organization, its members, its invitations, and its API keys.
+  You cannot undo this action. It deletes the organization, its members, and its invitations.
 </Warning>
 
-You cannot delete an organization that has Apps, or that had Apps in the past, because Judt keeps a record of deleted Apps.
+You cannot delete an organization in these cases:
+
+- It has Apps or API keys, or had them in the past. Judt keeps a record of them after you delete or revoke them.
+- It has a paid plan. [Cancel the plan](/manage/concepts/plans-and-usage#change-your-plan) first, and wait until the plan ends.
 
 ## Next steps
 
