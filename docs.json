@@ -50,6 +50,7 @@
             "group": "Features",
             "pages": [
               "manage/secrets",
+              "manage/databases",
               "manage/guides/publish",
               "manage/concepts/previews"
             ]
@@ -188,6 +189,15 @@
               "GET /api/apps/{id}/deployments",
               "GET /api/apps/{id}/deployments/{deployment_id}",
               "POST /api/apps/{id}/unpublish"
+            ]
+          },
+          {
+            "group": "Databases",
+            "pages": [
+              "GET /api/apps/{id}/databases",
+              "GET /api/apps/{id}/databases/{name}",
+              "POST /api/apps/{id}/databases/{name}/query",
+              "POST /api/apps/{id}/databases/{name}/export"
             ]
           },
           {
