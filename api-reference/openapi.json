@@ -3,7 +3,7 @@
   "info": {
     "title": "Judt API",
     "version": "1.0.0",
-    "description": "The Judt API creates and runs Apps. Each App has a sandbox, where you and agents edit and run its source, and a production deployment that serves it.\n\n## Authentication\n\nSend an API token or an OAuth access token in the `Authorization` header.\n\n- **API token:** send it as a bearer token. A token belongs to one organization, and you create and revoke tokens in the dashboard. A token scoped to one App can reach only that App. An organization-wide token can also create a short-lived token for one App with `POST /api/tokens`, to give to an agent or an MCP client.\n- **OAuth access token:** an agent gets one when a person approves its access to one organization, so the person never handles a token. Reads need the `apps:read` scope, and changes need `apps:write`. To register and sign in, follow https://judt.ai/auth.md. Send the token as a bearer token, or with a DPoP proof if it's bound to a DPoP key. One access token can work on both this API and the MCP server at https://api.judt.ai/mcp.\n\n## Sandboxes\n\nCreating an App reserves its address, but it doesn't start a sandbox or publish anything. There's no endpoint to start a sandbox. A request that needs the sandbox starts it first, so the first request after the sandbox goes idle takes longer. Files, Git, commands, commits, restores, previews, and deployments all need the sandbox.\n\nThe sandbox stops on its own when it's idle. If `sandbox_status` is `failed`, the most recent start failed, and the API retries it while the sandbox is needed.\n\n## Pagination\n\nA list returns one page at a time, in the form `{\"results\": [...], \"has_more\": true, \"next_cursor\": \"CURSOR\"}`. To get the next page, list again with `cursor` set to `next_cursor`, and the same `sort` and filters. Results that arrive while you page don't shift your pages. On the last page, `has_more` is `false`, and `next_cursor` still finds results added later.\n\n## Retries\n\nA request that creates, changes, or deletes something returns `200` after the work is done, with the resource as it is afterward. To retry a request safely, send an `Idempotency-Key` header. For 30 days, a retry with the same key and input returns the first request's result instead of repeating the work. If you don't send a key, the API generates one and returns it in the `Idempotency-Key` response header. Setting and deleting a Secret take no key, because repeating them changes nothing. A visitor token or a preview link is created fresh each time, because nothing is stored to repeat.\n\nThe API records file writes and deletes, commands, commits, and restores before it runs them. The response status tells you what to do next:\n\n- `503` or `504`: the action is recorded but not finished. To get its result, retry with the same key. A new key would run the action again.\n- `4xx` or `502`: the result is final. A retry with the same key returns the same response.\n\nA `504 request_timeout` response says how far the work got and which event to check. The work continues, and a retry with the same key picks it up.\n\n## Troubleshooting\n\nTo see what happened to an App's sandbox, deployments, and deletion, list its events with `GET /api/apps/{id}/events`. To see what the App's code did, including requests, output, exceptions, and failed builds, list its logs with `GET /api/apps/{id}/logs`.\n\n## Time limits\n\nRequests have the following time limits:\n\n- Stopping the sandbox: 120 seconds.\n- File writes, commits, and restores: 120 seconds.\n- Commands: the command's `timeout_seconds`, up to 120 seconds, plus 60 seconds to stop it and save its result.\n- Publishing, unpublishing, deleting an App, and changing production settings: 540 seconds, including any sandbox start.\n\nIf a file write, commit, restore, or command has to start the sandbox, it gets up to 120 more seconds.\n\n## Errors\n\nAn error returns a JSON body in the form `{\"error\": {\"code\": \"CODE\", \"message\": \"MESSAGE\", \"detail\": \"DETAIL\", \"request_id\": \"REQUEST_ID\"}}`. The `code` value is stable, so check it rather than `message`. The `detail` value is optional. When a parameter or a body field isn't valid, the request returns `400 invalid_request`, `message` names the field, and `detail` lists every problem if there's more than one.\n\nWhen the server rejects a credential, it returns a JSON error body and sets the `WWW-Authenticate` header. A `401` response includes the `resource_metadata` URL in `WWW-Authenticate` (RFC 9728):\n\n| Status | Error code / header | Cause | Action |\n|---|---|---|---|\n| `401` | `unauthenticated` | The request has no credential, or the API token or OAuth access token is invalid, expired, or revoked. | Send a valid API token or OAuth access token. |\n| `401` | `invalid_token` | `WWW-Authenticate` error when an API token or OAuth access token is expired, revoked, or issued for a different `resource` audience. | Refresh the access token, or request a token for the target server. |\n| `401` | `invalid_dpop_proof` | The `DPoP` proof header is missing, expired, replayed, or signed for a different HTTP method or URL. | Create a new DPoP proof for the request method and URL. |\n| `403` | `insufficient_scope` | The OAuth token does not have the required scope (`apps:read` or `apps:write`). | Request authorization with the scope named in `WWW-Authenticate`. |\n| `403` | `app_scoped_token` | An App-scoped API token called `POST /api/apps` or `POST /api/tokens`. | Use an organization-wide API token. |\n| `403` | `api_token_required` | An OAuth access token called `POST /api/tokens`. | Use an organization-wide API token. |\n| `403` | `forbidden` | Your organization role (`member`) does not allow this action. | Ask an organization `owner` or `admin` to do the action. |\n\nA Personal Agent that sends a Personal Agent Protocol `Poppy-Session` header gets the protocol's errors as `400` responses whose body also carries the code as a string in `error`: `{\"error\": \"invalid_session\", \"code\": \"invalid_session\", \"message\": \"MESSAGE\", \"request_id\": \"REQUEST_ID\"}`.\n\n| Status | Error code | Cause | Action |\n|---|---|---|---|\n| `400` | `version_unsupported` | The request has a `Poppy-Session` header, and its `Poppy-Version` header is missing or names a version Judt doesn't serve. | Fetch https://judt.ai/.well-known/poppy.json again, choose a version it lists, and start a new Session. |\n| `400` | `invalid_session` | The `Poppy-Session` header failed verification, or the access token wasn't issued to its `client_id`. | Fix the Session JWT or its delegation before you retry. |"
+    "description": "The Judt API creates and runs Apps. Each App has a sandbox, where you and agents edit and run its source, and a production deployment that serves it.\n\n## Authentication\n\nSend an API token or an OAuth access token in the `Authorization` header.\n\n- **API token:** send it as a bearer token. A token belongs to one organization, and you create and revoke tokens in the dashboard. A token scoped to one App can reach only that App. An organization-wide token can also create a short-lived token for one App with `POST /api/tokens`, to give to an agent or an MCP client.\n- **OAuth access token:** an agent gets one when a person approves its access to one organization, so the person never handles a token. Reads need the `apps:read` scope, and changes need `apps:write`. To register and sign in, follow https://judt.ai/auth.md. Send the token as a bearer token, or with a DPoP proof if it's bound to a DPoP key. One access token can work on both this API and the MCP server at https://api.judt.ai/mcp.\n\n## Sandboxes\n\nCreating an App reserves its address, but it doesn't start a sandbox or publish anything. There's no endpoint to start a sandbox. A request that needs the sandbox starts it first, so the first request after the sandbox goes idle takes longer. Files, Git, commands, commits, restores, previews, and deployments all need the sandbox.\n\nThe sandbox stops on its own when it's idle. If `sandbox_status` is `failed`, the most recent start failed, and the API retries it while the sandbox is needed.\n\n## Pagination\n\nA list returns one page at a time, in the form `{\"results\": [...], \"has_more\": true, \"next_cursor\": \"CURSOR\"}`. To get the next page, list again with `cursor` set to `next_cursor`, and the same `sort` and filters. Results that arrive while you page don't shift your pages. On the last page, `has_more` is `false`, and `next_cursor` still finds results added later.\n\n## Retries\n\nA request that creates, changes, or deletes something returns `200` after the work is done, with the resource as it is afterward. To retry a request safely, send an `Idempotency-Key` header. For 30 days, a retry with the same key and input returns the first request's result instead of repeating the work. If you don't send a key, the API generates one and returns it in the `Idempotency-Key` response header. Setting and deleting a Secret take no key, because repeating them changes nothing. A visitor token or a preview link is created fresh each time, because nothing is stored to repeat. Querying and exporting a database only read, so they take no key either.\n\nThe API records file writes and deletes, commands, commits, and restores before it runs them. The response status tells you what to do next:\n\n- `503` or `504`: the action is recorded but not finished. To get its result, retry with the same key. A new key would run the action again.\n- `4xx` or `502`: the result is final. A retry with the same key returns the same response.\n\nA `504 request_timeout` response says how far the work got and which event to check. The work continues, and a retry with the same key picks it up.\n\n## Troubleshooting\n\nTo see what happened to an App's sandbox, deployments, and deletion, list its events with `GET /api/apps/{id}/events`. To see what the App's code did, including requests, output, exceptions, and failed builds, list its logs with `GET /api/apps/{id}/logs`.\n\n## Time limits\n\nRequests have the following time limits:\n\n- Stopping the sandbox: 120 seconds.\n- File writes, commits, and restores: 120 seconds.\n- Commands: the command's `timeout_seconds`, up to 120 seconds, plus 60 seconds to stop it and save its result.\n- Publishing, unpublishing, deleting an App, and changing production settings: 540 seconds, including any sandbox start.\n\nIf a file write, commit, restore, or command has to start the sandbox, it gets up to 120 more seconds.\n\n## Errors\n\nAn error returns a JSON body in the form `{\"error\": {\"code\": \"CODE\", \"message\": \"MESSAGE\", \"detail\": \"DETAIL\", \"request_id\": \"REQUEST_ID\"}}`. The `code` value is stable, so check it rather than `message`. The `detail` value is optional. When a parameter or a body field isn't valid, the request returns `400 invalid_request`, `message` names the field, and `detail` lists every problem if there's more than one.\n\nWhen the server rejects a credential, it returns a JSON error body and sets the `WWW-Authenticate` header. A `401` response includes the `resource_metadata` URL in `WWW-Authenticate` (RFC 9728):\n\n| Status | Error code / header | Cause | Action |\n|---|---|---|---|\n| `401` | `unauthenticated` | The request has no credential, or the API token or OAuth access token is invalid, expired, or revoked. | Send a valid API token or OAuth access token. |\n| `401` | `invalid_token` | `WWW-Authenticate` error when an API token or OAuth access token is expired, revoked, or issued for a different `resource` audience. | Refresh the access token, or request a token for the target server. |\n| `401` | `invalid_dpop_proof` | The `DPoP` proof header is missing, expired, replayed, or signed for a different HTTP method or URL. | Create a new DPoP proof for the request method and URL. |\n| `403` | `insufficient_scope` | The OAuth token does not have the required scope (`apps:read` or `apps:write`). | Request authorization with the scope named in `WWW-Authenticate`. |\n| `403` | `app_scoped_token` | An App-scoped API token called `POST /api/apps` or `POST /api/tokens`. | Use an organization-wide API token. |\n| `403` | `api_token_required` | An OAuth access token called `POST /api/tokens`. | Use an organization-wide API token. |\n| `403` | `forbidden` | Your organization role (`member`) does not allow this action. | Ask an organization `owner` or `admin` to do the action. |\n\nA Personal Agent that sends a Personal Agent Protocol `Poppy-Session` header gets the protocol's errors as `400` responses whose body also carries the code as a string in `error`: `{\"error\": \"invalid_session\", \"code\": \"invalid_session\", \"message\": \"MESSAGE\", \"request_id\": \"REQUEST_ID\"}`.\n\n| Status | Error code | Cause | Action |\n|---|---|---|---|\n| `400` | `version_unsupported` | The request has a `Poppy-Session` header, and its `Poppy-Version` header is missing or names a version Judt doesn't serve. | Fetch https://judt.ai/.well-known/poppy.json again, choose a version it lists, and start a new Session. |\n| `400` | `invalid_session` | The `Poppy-Session` header failed verification, or the access token wasn't issued to its `client_id`. | Fix the Session JWT or its delegation before you retry. |"
   },
   "servers": [
     {
@@ -38,6 +38,10 @@
     {
       "name": "Deployments",
       "description": "Publish an App's source to production, and take it offline."
+    },
+    {
+      "name": "Databases",
+      "description": "Read and export the D1 databases of a published App."
     },
     {
       "name": "Monitoring",
@@ -222,7 +226,7 @@
                           "password",
                           "private"
                         ],
-                        "description": "Who can reach the published App:\n- `public`: anyone.\n- `password`: anyone with the App's password, for 60 minutes at a time.\n- `private`: members of the App's organization, who sign in through judt.\n\nAccess tokens open password-protected and private Apps. The sandbox is always private to the organization."
+                        "description": "Who can reach the published App:\n- `public`: anyone.\n- `password`: anyone with the App's password, for 60 minutes at a time.\n- `private`: members of the App's organization, who sign in through Judt.\n\nAccess tokens open password-protected and private Apps. The sandbox is always private to the organization."
                       },
                       "password": {
                         "type": "string",
@@ -550,7 +554,7 @@
                           "password",
                           "private"
                         ],
-                        "description": "Who can reach the published App:\n- `public`: anyone.\n- `password`: anyone with the App's password, for 60 minutes at a time.\n- `private`: members of the App's organization, who sign in through judt.\n\nAccess tokens open password-protected and private Apps. The sandbox is always private to the organization."
+                        "description": "Who can reach the published App:\n- `public`: anyone.\n- `password`: anyone with the App's password, for 60 minutes at a time.\n- `private`: members of the App's organization, who sign in through Judt.\n\nAccess tokens open password-protected and private Apps. The sandbox is always private to the organization."
                       },
                       "password": {
                         "type": "string",
@@ -746,7 +750,7 @@
     "/api/apps/{id}/visitor-tokens": {
       "post": {
         "summary": "Create a visitor token",
-        "description": "Creates a visitor token, which opens the published App for five minutes without its password or sign-in. To use it, send it in the `X-Judt-Access-Token` header, or add it to a link as the `access_token` URL parameter. Only applies if App is visibiltiy password or private. A public App ignores the token.",
+        "description": "Creates a visitor token, which opens the published App for five minutes without its password or sign-in. To use it, send it in the `X-Judt-Access-Token` header, or add it to a link as the `access_token` URL parameter. It applies only when the App's visibility is `password` or `private`. A public App ignores it.",
         "tags": [
           "Apps"
         ],
@@ -3505,6 +3509,644 @@
         }
       }
     },
+    "/api/apps/{id}/databases": {
+      "get": {
+        "summary": "List databases",
+        "description": "Lists the D1 databases of the published App. A database appears after the first deployment that declares it.\n\nReading databases needs the owner or admin role, because they hold the live App's data.",
+        "tags": [
+          "Databases"
+        ],
+        "operationId": "list_databases",
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "OAuth": [
+              "apps:read"
+            ]
+          },
+          {
+            "DPoP": [
+              "apps:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "A unique ID that starts with `app_`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^app_[0-9A-Za-z]{24}$",
+              "example": "app_Zj7XhMgplmTJcp5Dk4vcYuk0"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "description": "The maximum number of databases to return.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 50
+            }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "description": "Where to start: the `next_cursor` of the page before, listed with the same `sort`. Without it, the list starts with the first databases.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4096
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "description": "A comma-separated list of fields to sort by: `name`. Each field sorts ascending. To sort a field descending, prefix it with `-`. Ties are sorted by `name`.",
+            "schema": {
+              "type": "string",
+              "default": "name"
+            }
+          },
+          {
+            "name": "name",
+            "in": "query",
+            "description": "Returns only databases whose `name` contains this text, ignoring case.",
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of databases.",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DatabaseList"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "description": "- `app_unpublished`: the App isn't published, so it has no live data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "501": {
+            "description": "- `database_access_disabled`: this server isn't set up to read published databases.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{id}/databases/{name}": {
+      "get": {
+        "summary": "Get a database",
+        "description": "Returns the database's size, and its tables with their columns, foreign keys, and row counts. If the published App is asleep, the request wakes it, which takes a few seconds.",
+        "tags": [
+          "Databases"
+        ],
+        "operationId": "get_database",
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "OAuth": [
+              "apps:read"
+            ]
+          },
+          {
+            "DPoP": [
+              "apps:read"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "A unique ID that starts with `app_`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^app_[0-9A-Za-z]{24}$",
+              "example": "app_Zj7XhMgplmTJcp5Dk4vcYuk0"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "The database's name, from `GET /api/apps/{id}/databases`.",
+            "schema": {
+              "type": "string",
+              "example": "guests"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The database, with its tables.",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Database"
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "description": "- `app_unpublished`: the App isn't published, so it has no live data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "429": {
+            "description": "- `busy`: other requests are reading the App's databases. Try again in a few seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "- `database_access_disabled`: this server isn't set up to read published databases.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "- `database_unavailable`: the App couldn't be woken, or its runtime didn't answer. Try again shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "- `request_timeout`: the database didn't answer in time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{id}/databases/{name}/query": {
+      "post": {
+        "summary": "Query a database",
+        "description": "Runs one SQL statement on the published App's live database and returns its rows. The statement can only read. SQLite refuses anything else, and the request returns `422 read_only`. To change data, use the App or a migration.\n\nThe query runs beside the App's own, and stops after 5 seconds. To copy a lot of rows, export them instead: an export reads a separate copy of the database.",
+        "tags": [
+          "Databases"
+        ],
+        "operationId": "query_database",
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "OAuth": [
+              "apps:write"
+            ]
+          },
+          {
+            "DPoP": [
+              "apps:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "A unique ID that starts with `app_`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^app_[0-9A-Za-z]{24}$",
+              "example": "app_Zj7XhMgplmTJcp5Dk4vcYuk0"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "The database's name, from `GET /api/apps/{id}/databases`.",
+            "schema": {
+              "type": "string",
+              "example": "guests"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "sql": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100000,
+                    "description": "One SQL statement that only reads, such as `SELECT`. Put values in `params`, not in the SQL."
+                  },
+                  "params": {
+                    "default": [],
+                    "description": "The values for the statement's `?` placeholders, in order: strings, numbers, booleans, or null. SQLite stores a boolean as `1` or `0`.",
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  },
+                  "limit": {
+                    "default": 100,
+                    "description": "The maximum number of rows to return, up to 1,000. If the query has more, `truncated` is `true`. To get every row, export them.",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000,
+                    "example": 50
+                  }
+                },
+                "required": [
+                  "sql"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The query's rows.",
+            "headers": {},
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QueryResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "description": "- `app_unpublished`: the App isn't published, so it has no live data.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "description": "- `read_only`: the statement does more than read.\n- `query_failed`: SQLite can't run the statement. `message` is SQLite's own.\n- `query_timeout`: the query ran too long and was stopped.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "- `busy`: other requests are reading the App's databases. Try again in a few seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "- `database_access_disabled`: this server isn't set up to read published databases.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "- `database_unavailable`: the App couldn't be woken, or its runtime didn't answer. Try again shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "- `request_timeout`: the database didn't answer in time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/apps/{id}/databases/{name}/export": {
+      "post": {
+        "summary": "Export a database",
+        "description": "Returns a file with the whole database (`sqlite` or `sql`), or with every row of one query (`csv` or `json`). The export reads a copy of the database, so it doesn't slow the App down. One export runs at a time for each App.\n\nIf the export fails partway, the connection closes before the end of the file.",
+        "tags": [
+          "Databases"
+        ],
+        "operationId": "export_database",
+        "security": [
+          {
+            "ApiToken": []
+          },
+          {
+            "OAuth": [
+              "apps:write"
+            ]
+          },
+          {
+            "DPoP": [
+              "apps:write"
+            ]
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "description": "A unique ID that starts with `app_`.",
+            "schema": {
+              "type": "string",
+              "pattern": "^app_[0-9A-Za-z]{24}$",
+              "example": "app_Zj7XhMgplmTJcp5Dk4vcYuk0"
+            }
+          },
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "description": "The database's name, from `GET /api/apps/{id}/databases`.",
+            "schema": {
+              "type": "string",
+              "example": "guests"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$schema": "https://json-schema.org/draft/2020-12/schema",
+                "type": "object",
+                "properties": {
+                  "format": {
+                    "type": "string",
+                    "enum": [
+                      "sqlite",
+                      "sql",
+                      "csv",
+                      "json"
+                    ],
+                    "description": "The file to make:\n- `sqlite`: the whole database, as a SQLite file.\n- `sql`: the whole database, as the SQL that rebuilds it.\n- `csv`: the rows of `sql`, with a header line.\n- `json`: the rows of `sql`, as an array of objects."
+                  },
+                  "sql": {
+                    "description": "The SQL statement whose rows to export, such as `SELECT * FROM orders`. Required for `csv` and `json`, and accepted only with them.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100000
+                  },
+                  "params": {
+                    "default": [],
+                    "description": "The values for the statement's `?` placeholders, in order: strings, numbers, booleans, or null. SQLite stores a boolean as `1` or `0`.",
+                    "maxItems": 100,
+                    "type": "array",
+                    "items": {
+                      "type": [
+                        "string",
+                        "number",
+                        "boolean",
+                        "null"
+                      ]
+                    }
+                  }
+                },
+                "required": [
+                  "format"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The file.",
+            "headers": {},
+            "content": {
+              "application/vnd.sqlite3": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/sql": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Error"
+          },
+          "401": {
+            "$ref": "#/components/responses/Error"
+          },
+          "403": {
+            "$ref": "#/components/responses/Error"
+          },
+          "404": {
+            "$ref": "#/components/responses/Error"
+          },
+          "409": {
+            "description": "- `app_unpublished`: the App isn't published, so it has no live data.\n- `database_empty`: nothing has been written to the database yet.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "410": {
+            "$ref": "#/components/responses/Error"
+          },
+          "413": {
+            "$ref": "#/components/responses/Error"
+          },
+          "422": {
+            "description": "- `read_only`: the statement does more than read.\n- `query_failed`: SQLite can't run the statement. `message` is SQLite's own.\n- `query_timeout`: the query ran too long and was stopped.\n- `export_unsupported`: SQL can't rebuild one of the database's virtual tables. Export a SQLite file instead.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "- `busy`: other requests are reading the App's databases. Try again in a few seconds.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "501": {
+            "description": "- `database_access_disabled`: this server isn't set up to read published databases.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "- `database_unavailable`: the App couldn't be woken, or its runtime didn't answer. Try again shortly.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "- `request_timeout`: the database didn't answer in time.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/apps/{id}/events": {
       "get": {
         "summary": "List App events",
@@ -5458,7 +6100,7 @@
             "refreshUrl": "https://judt.ai/api/auth/oauth2/token",
             "scopes": {
               "apps:read": "See the organization's Apps, with their files, deployments, and logs.",
-              "apps:write": "Change the organization's Apps: edit files, run commands, deploy, and manage Secrets."
+              "apps:write": "Change the organization's Apps: edit files, run commands, deploy, manage Secrets, and query their databases."
             }
           }
         }
@@ -5683,7 +6325,7 @@
                   "password",
                   "private"
                 ],
-                "description": "Who can reach the published App:\n- `public`: anyone.\n- `password`: anyone with the App's password, for 60 minutes at a time.\n- `private`: members of the App's organization, who sign in through judt.\n\nAccess tokens open password-protected and private Apps. The sandbox is always private to the organization."
+                "description": "Who can reach the published App:\n- `public`: anyone.\n- `password`: anyone with the App's password, for 60 minutes at a time.\n- `private`: members of the App's organization, who sign in through Judt.\n\nAccess tokens open password-protected and private Apps. The sandbox is always private to the organization."
               },
               "password_updated_at": {
                 "anyOf": [
@@ -6033,7 +6675,7 @@
                         "password",
                         "private"
                       ],
-                      "description": "Who can reach the published App:\n- `public`: anyone.\n- `password`: anyone with the App's password, for 60 minutes at a time.\n- `private`: members of the App's organization, who sign in through judt.\n\nAccess tokens open password-protected and private Apps. The sandbox is always private to the organization."
+                      "description": "Who can reach the published App:\n- `public`: anyone.\n- `password`: anyone with the App's password, for 60 minutes at a time.\n- `private`: members of the App's organization, who sign in through Judt.\n\nAccess tokens open password-protected and private Apps. The sandbox is always private to the organization."
                     },
                     "password_updated_at": {
                       "anyOf": [
@@ -7738,6 +8380,254 @@
           "results",
           "has_more",
           "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "Database": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The database's name: its `database_name` in the App's Wrangler configuration."
+          },
+          "binding": {
+            "description": "The binding that the App's code reads it from, such as `DB` for `env.DB`, or null if the published version doesn't name one.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "size": {
+            "type": "integer",
+            "description": "How many bytes the database holds.",
+            "example": 2048
+          },
+          "tables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The table's name."
+                },
+                "type": {
+                  "type": "string",
+                  "enum": [
+                    "table",
+                    "view",
+                    "virtual"
+                  ],
+                  "description": "`table`, `view`, or `virtual` for a virtual table, such as a full-text search index."
+                },
+                "row_count": {
+                  "description": "How many rows the table has, or null for a view or a table that's too large to count in time.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "columns": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "name": {
+                        "type": "string",
+                        "description": "The column's name."
+                      },
+                      "type": {
+                        "type": "string",
+                        "description": "The type that the schema declares, such as `INTEGER`, or an empty string if it declares none. SQLite can store other types in the column."
+                      },
+                      "nullable": {
+                        "type": "boolean",
+                        "description": "True if the column accepts `NULL`."
+                      },
+                      "default": {
+                        "description": "The default value as SQL, or null if there isn't one.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "primary_key": {
+                        "type": "boolean",
+                        "description": "True if the column is part of the table's primary key."
+                      }
+                    },
+                    "required": [
+                      "name",
+                      "type",
+                      "nullable",
+                      "default",
+                      "primary_key"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The table's columns, in order. Empty for a view that no longer works."
+                },
+                "foreign_keys": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "columns": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "The columns in this table."
+                      },
+                      "table": {
+                        "type": "string",
+                        "description": "The table they point to."
+                      },
+                      "references": {
+                        "type": "array",
+                        "items": {
+                          "type": "string"
+                        },
+                        "description": "The columns they point to, in the same order. Empty if they point to the other table's primary key."
+                      }
+                    },
+                    "required": [
+                      "columns",
+                      "table",
+                      "references"
+                    ],
+                    "additionalProperties": false
+                  },
+                  "description": "The table's foreign keys."
+                }
+              },
+              "required": [
+                "name",
+                "type",
+                "row_count",
+                "columns",
+                "foreign_keys"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The database's tables and views, by name."
+          }
+        },
+        "required": [
+          "name",
+          "binding",
+          "size",
+          "tables"
+        ],
+        "additionalProperties": false
+      },
+      "DatabaseList": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "results": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": {
+                  "type": "string",
+                  "description": "The database's name: its `database_name` in the App's Wrangler configuration."
+                },
+                "binding": {
+                  "description": "The binding that the App's code reads it from, such as `DB` for `env.DB`, or null if the published version doesn't name one.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              },
+              "required": [
+                "name",
+                "binding"
+              ],
+              "additionalProperties": false
+            },
+            "description": "The results in this page."
+          },
+          "has_more": {
+            "type": "boolean",
+            "description": "True if more results follow this page; false otherwise."
+          },
+          "next_cursor": {
+            "description": "Where the next page starts: to get it, list again with this value as `cursor`. A cursor from the last page later finds results added after it. Null if the list is empty.",
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        },
+        "required": [
+          "results",
+          "has_more",
+          "next_cursor"
+        ],
+        "additionalProperties": false
+      },
+      "QueryResult": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "columns": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "The names of the result's columns, in order."
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "array",
+              "items": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "base64": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "base64"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            },
+            "description": "The rows. Each is an array with one value per column. An integer beyond ±2^53 is a string, so that it keeps every digit, and binary data is an object with a `base64` field."
+          },
+          "truncated": {
+            "type": "boolean",
+            "description": "True if the query has more rows than `limit`, or more than fit in a response of about 8 MB."
+          },
+          "duration_ms": {
+            "type": "number",
+            "description": "How long the query ran, in milliseconds.",
+            "example": 42
+          }
+        },
+        "required": [
+          "columns",
+          "rows",
+          "truncated",
+          "duration_ms"
         ],
         "additionalProperties": false
       },

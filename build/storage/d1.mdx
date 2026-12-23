@@ -175,6 +175,6 @@ celld differs from Cloudflare D1 in the following ways:
 - Judt applies migrations at deploy, before or after the code goes live. The dev server also applies them, to the dev database.
 - celld refuses `ATTACH`, `DETACH`, `VACUUM`, `load_extension()`, and `TEMP` objects. FTS5 works, and the D1 PRAGMA list applies.
 - The `dump` method throws.
-- There is no Time Travel and no REST API.
+- There is no Time Travel. To read or export a production database from outside the App, see [Read and export databases](/manage/databases).
 - There are no read replicas. The `withSession` method always uses the primary, and each read sees all committed writes.
 - A write is durable before the call returns.

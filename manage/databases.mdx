@@ -1,0 +1,130 @@
+---
+title: "Read and export databases"
+sidebarTitle: "Databases"
+description: "See the data in the D1 databases of a published App, run read-only SQL queries, and export a database as SQLite, SQL, CSV, or JSON."
+---
+
+You can read the [D1](/build/storage/d1) databases of a published App in the dashboard, with the CLI, with the API, or with an MCP client. You see production data, which is separate from the data of the dev server in the sandbox.
+
+<Note>
+  To read or export a database, you need the `owner` or `admin` role in the organization. The Judt agent cannot read production databases.
+</Note>
+
+Access is read-only. To change data, use the App. To change tables, add a [migration](/build/storage/d1#write-migrations) and deploy it.
+
+## Browse a database in the dashboard
+
+1. In the [dashboard](https://judt.ai/apps), open the App.
+1. Select **Settings**, and then select **Database**.
+1. Select a table to see its rows. You can filter, sort, and hide columns. To see all the values of one row, select the row.
+
+To run your own query, select **Run SQL**.
+
+## Query a database
+
+To list the databases of an App, call `GET /api/apps/{id}/databases`. To see the tables, columns, and row counts of one database, call `GET /api/apps/{id}/databases/{name}`. The name of a database is its `database_name` in the `wrangler.json` file.
+
+To run a query, send one SQL statement. Put values in `params`, not in the SQL text:
+
+<CodeGroup>
+```bash CLI
+judt apps databases query main \
+  "SELECT id, email FROM users WHERE plan = ?" \
+  --params '["pro"]'
+```
+
+```bash API
+curl -X POST https://api.judt.ai/api/apps/$APP_ID/databases/main/query \
+  -H "Authorization: Bearer $JUDT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"sql": "SELECT id, email FROM users WHERE plan = ?", "params": ["pro"]}'
+```
+</CodeGroup>
+
+Each row is an array with one value for each column:
+
+```json
+{
+  "columns": ["id", "email"],
+  "rows": [
+    [1, "ada@example.com"],
+    [4, "grace@example.com"]
+  ],
+  "truncated": false,
+  "duration_ms": 2
+}
+```
+
+An integer larger than 2<sup>53</sup> is a string, so that it keeps all its digits. Binary data is an object with a `base64` field.
+
+The query runs on the live database, next to the queries of the App. If the App is asleep, the request wakes it, which takes a few seconds.
+
+## Export a database
+
+An export is a file with the whole database, or with all the rows of one query:
+
+| Format | Contents |
+| --- | --- |
+| `sqlite` | The whole database, as a SQLite file. |
+| `sql` | The whole database, as the SQL statements that create it again. |
+| `csv` | The rows of one query, with a header line. |
+| `json` | The rows of one query, as an array of objects. |
+
+In the dashboard, select **Export database** below the list of tables for the whole database, or **Export** above the rows for one table or query. With the CLI or the API, set the format:
+
+<CodeGroup>
+```bash CLI
+judt apps databases export main --format sqlite
+judt apps databases export main --format csv --sql "SELECT * FROM orders" --output orders.csv
+```
+
+```bash API
+curl -X POST https://api.judt.ai/api/apps/$APP_ID/databases/main/export \
+  -H "Authorization: Bearer $JUDT_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{"format": "sqlite"}' \
+  --fail --output main.sqlite
+```
+</CodeGroup>
+
+An export reads a copy of the database, so it does not slow the App. If an export fails after it starts, the connection closes before the end of the file. The CLI then saves nothing. With `curl`, check the exit code before you use the file.
+
+<Warning>
+  An export can contain personal data and credentials that the App stores, such as sessions. Keep the file in a safe location, and delete it when you do not need it.
+</Warning>
+
+## Query a database with an agent
+
+An agent that connects through [MCP](/manage/reference/mcp) can use `list_databases` and `query_database`. The agent has the role of the person who connected it, so it can read production data only if that person is an `owner` or `admin`. No MCP tool exports a database.
+
+<Warning>
+  Rows can contain text that visitors of the App wrote, and that text can try to give instructions to an agent. Be careful with an agent that can read this data and also send data to other services.
+</Warning>
+
+## Limits
+
+| Item | Limit |
+| --- | --- |
+| Time for one query | 5 seconds |
+| Rows in one query result | 1,000. The default is 100. |
+| Size of one query result | About 8 MB |
+| Exports at the same time | 1 for each App |
+
+If a query has more rows than the result can hold, `truncated` is `true`. To get all the rows, export them.
+
+## Errors
+
+| Status and code | Cause | What to do |
+| --- | --- | --- |
+| `403 forbidden` | Your role is `member`. | Ask an `owner` or `admin`. |
+| `409 app_unpublished` | The App is not published, so it has no production data. | Deploy the App. |
+| `409 database_empty` | You exported a database that has no data yet. | Use the App to write data, and then export again. |
+| `422 read_only` | The statement changes data. | Use the App or a migration. |
+| `422 query_failed` | SQLite refused the statement. `message` gives the reason. | Correct the SQL. |
+| `422 query_timeout` | The query ran for more than 5 seconds. | Read fewer rows, or filter on a column that has an index. |
+| `429 busy` | Other requests are reading the App's databases. | Wait a few seconds, and then try again. |
+
+## Next steps
+
+- To create a database and write migrations, see [D1](/build/storage/d1).
+- To see each endpoint, see the [API reference](/api-reference/introduction).

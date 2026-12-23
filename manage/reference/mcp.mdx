@@ -114,6 +114,8 @@ The **Effect** column shows the tool's annotations. Many clients use the annotat
 | `deploy` | Publishes the App to production and waits until the new version serves. | `POST /api/apps/{id}/deployments` | Destructive |
 | `list_deployments` | Lists the App's deployments. To get one deployment with its status and database migrations, pass `deployment_id`. | `GET /api/apps/{id}/deployments`<br />`GET /api/apps/{id}/deployments/{deployment_id}` | Read-only |
 | `unpublish_app` | Takes the App offline. The next deployment publishes the App again. | `POST /api/apps/{id}/unpublish` | Destructive |
+| `list_databases` | Lists the D1 databases of the published App. To get one database with its tables, columns, and row counts, pass `database`. | `GET /api/apps/{id}/databases`<br />`GET /api/apps/{id}/databases/{name}` | Read-only |
+| `query_database` | Runs one read-only SQL statement on a production database and returns its rows. | `POST /api/apps/{id}/databases/{name}/query` | Read-only |
 | `list_events` | Lists what happened to the App's sandbox, deployments, deletion, and domain. | `GET /api/apps/{id}/events` | Read-only |
 | `list_logs` | Lists the App's log entries from production and the sandbox. | `GET /api/apps/{id}/logs` | Read-only |
 | `list_templates` | Lists the templates that `create_app` can use. | `GET /api/templates` | Read-only |
@@ -126,6 +128,7 @@ The name of a tool does not change.
 | API operation | Use instead |
 | --- | --- |
 | `GET /api/apps/{id}/git` | `run_command` with a Git command, such as `git status` or `git diff`. |
+| `POST /api/apps/{id}/databases/{name}/export` | No tool, because the result is a file. Use the dashboard, [the CLI](/manage/guides/cli), or the API. See [Export a database](/manage/databases#export-a-database). |
 | `POST /api/apps/{id}/stop` | No tool. The sandbox stops when it is idle. |
 | `GET /api/models`, and all operations under `/api/apps/{id}/sessions` | No tool. An agent that connects through MCP edits the files itself. To give work to the Judt agent, use the [dashboard](https://judt.ai/apps) or [the API](/platform-integrations#build-a-workflow-around-the-judt-agent). |
 
